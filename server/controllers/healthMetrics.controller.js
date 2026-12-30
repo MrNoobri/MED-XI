@@ -605,7 +605,7 @@ const generateAIInsights = async (req, res) => {
     if (insightsGenAI) {
       try {
         const model = insightsGenAI.getGenerativeModel({
-          model: "gemini-2.0-flash",
+          model: process.env.GEMINI_MODEL || "gemini-3.6-flash",
         });
 
         const prompt = `${INSIGHTS_PROMPT}\n\nData:\n${JSON.stringify(dataSummary)}`;

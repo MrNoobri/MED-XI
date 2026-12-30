@@ -7,9 +7,8 @@ async function checkAPIKey() {
 
     console.log("=== API Key Validation ===");
     console.log("- Key exists:", !!apiKey);
-    console.log("- Starts with 'AIza':", apiKey?.startsWith("AIza"));
     console.log("- Length:", apiKey?.length);
-    console.log("- First 25 chars:", apiKey?.substring(0, 25));
+    console.log("- First 4 chars:", apiKey?.substring(0, 4));
     console.log(
       "- Has quotes:",
       apiKey?.includes('"') || apiKey?.includes("'"),
@@ -21,19 +20,12 @@ async function checkAPIKey() {
       return;
     }
 
-    if (!apiKey.startsWith("AIza")) {
-      console.error(
-        "\nERROR: API key format is incorrect! Should start with 'AIza'",
-      );
-      return;
-    }
-
     console.log("\n=== Testing with Google Generative AI SDK ===");
     const genAI = new GoogleGenerativeAI(apiKey);
     
-    // Try gemini-2.0-flash (2026 model from your curl)
-    console.log("Trying gemini-2.0-flash...");
-    let model = genAI.getGenerativeModel({ model: "gemini-2.0-flash" });
+    const modelName = process.env.GEMINI_MODEL || "gemini-3.6-flash";
+    console.log(`Trying ${modelName}...`);
+    const model = genAI.getGenerativeModel({ model: modelName });
 
     console.log("Sending test request...");
     const result = await model.generateContent("Say hello in 3 words");
