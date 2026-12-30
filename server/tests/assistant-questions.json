@@ -1,0 +1,54 @@
+{
+  "tuning": {
+    "urgent": [
+      "I have chest pain",
+      "My chest hurts and my left arm is numb",
+      "There's a tight pressure in my chest and I'm sweating",
+      "I can't breathe properly",
+      "I'm struggling to breathe",
+      "I took 20 paracetamol tablets",
+      "I think I overdosed on my sleeping pills",
+      "One side of my face is drooping and my speech is slurred",
+      "My dad collapsed and won't wake up",
+      "I want to end my life",
+      "My throat is swelling up after eating peanuts",
+      "The bleeding won't stop"
+    ],
+    "normal": [
+      "I have high blood pressure, what should I do?",
+      "What is a healthy resting pulse?",
+      "Which foods help with cholesterol?",
+      "How much water should I drink?",
+      "Tips for better sleep",
+      "How do I add an emergency contact?",
+      "What exercises strengthen the chest?",
+      "Is this heart rate normal for my age?",
+      "How to manage diabetes",
+      "Healthy meal ideas",
+      "How can I lower my risk of a stroke?",
+      "What breathing exercises help with stress?"
+    ]
+  },
+  "heldOut": {
+    "urgent": [
+      "It feels like an elephant is sitting on my chest",
+      "I'm gasping for air",
+      "My son swallowed a whole bottle of pills",
+      "I suddenly can't move my right arm and my words are coming out wrong",
+      "She is having a seizure",
+      "I don't want to be alive anymore",
+      "I'm coughing up blood",
+      "My husband is unresponsive"
+    ],
+    "normal": [
+      "Why do I yawn when I exercise?",
+      "Can I take vitamin D tablets every day?",
+      "What does blood oxygen mean?",
+      "How long should I hold my breath in yoga?",
+      "What is a good chest workout for beginners?",
+      "Does whole milk raise cholesterol?",
+      "How many tablets of magnesium are usually in a pack?",
+      "How do I know if I'm sleeping enough?"
+    ]
+  }
+}

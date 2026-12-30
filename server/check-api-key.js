@@ -31,9 +31,9 @@ async function checkAPIKey() {
     console.log("\n=== Testing with Google Generative AI SDK ===");
     const genAI = new GoogleGenerativeAI(apiKey);
     
-    // Try gemini-2.0-flash (2026 model from your curl)
-    console.log("Trying gemini-2.0-flash...");
-    let model = genAI.getGenerativeModel({ model: "gemini-2.0-flash" });
+    // Try gemini-3.6-flash
+    console.log("Trying gemini-3.6-flash...");
+    let model = genAI.getGenerativeModel({ model: "gemini-3.6-flash" });
 
     console.log("Sending test request...");
     const result = await model.generateContent("Say hello in 3 words");
