@@ -149,7 +149,6 @@ const ExpandableChatWidget = () => {
         {
           id: errMsgId,
           content:
-            err.response?.data?.message ||
             "Sorry, I'm having trouble connecting right now. Please try again.",
           sender: "ai",
         },
