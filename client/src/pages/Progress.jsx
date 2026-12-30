@@ -1,6 +1,6 @@
 import React from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Trophy } from "lucide-react";
+import { Trophy } from "lucide-react";
 import { useNavigate } from "react-router";
 import { useAuth } from "../context/AuthContext";
 import { gamificationAPI } from "../api";
@@ -22,8 +22,9 @@ export default function Progress() {
   const { data: stats, isLoading } = useQuery({
     queryKey: ["gamification-stats"],
     queryFn: () => gamificationAPI.getStats().then((r) => r.data.data),
-    staleTime: 10000,
-    refetchInterval: 15000,
+    staleTime: 30000,
+    refetchInterval: 60000,
+    refetchIntervalInBackground: false,
   });
 
   const handleSidebarNav = (tabId) => {
@@ -31,35 +32,25 @@ export default function Progress() {
   };
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="relative min-h-screen bg-transparent">
       <DashboardDock
         activeTab="progress"
         onTabChange={handleSidebarNav}
         role={user?.role || "patient"}
       />
 
-      <div className="flex justify-center">
+      <div className="relative z-10 flex justify-center">
         <div className="w-full max-w-5xl px-4 sm:px-6 lg:px-8 py-8 pb-28">
           {/* Header */}
           <div className="mb-8">
-            <div className="flex items-center justify-between">
-              <div>
-                <h1 className="text-3xl font-bold text-foreground flex items-center gap-3">
-                  <Trophy className="w-8 h-8 text-primary" />
-                  Progress
-                </h1>
-                <p className="text-muted-foreground mt-2">
-                  Track your wellness journey and achievements
-                </p>
-              </div>
-              <Button
-                variant="outline"
-                onClick={() => navigate(-1)}
-                className="gap-2"
-              >
-                <ArrowLeft className="w-4 h-4" />
-                Back
-              </Button>
+            <div>
+              <h1 className="text-3xl font-bold text-foreground flex items-center gap-3">
+                <Trophy className="w-8 h-8 text-primary" />
+                Progress
+              </h1>
+              <p className="text-muted-foreground mt-2">
+                Track your wellness journey and achievements
+              </p>
             </div>
           </div>
 

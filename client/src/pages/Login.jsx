@@ -65,19 +65,11 @@ const Login = () => {
         return;
       }
 
-      const accessToken = params.get("accessToken");
-      const refreshToken = params.get("refreshToken");
       const redirect = params.get("redirect");
-
-      if (!accessToken || !refreshToken) {
-        setError("Google sign-in failed. Missing authentication tokens.");
-        navigate("/login", { replace: true });
-        return;
-      }
 
       try {
         setLoading(true);
-        const user = await completeOAuthLogin({ accessToken, refreshToken });
+        const user = await completeOAuthLogin();
 
         const dashboardMap = {
           patient: "/dashboard",
@@ -155,6 +147,12 @@ const Login = () => {
   return (
     <div className="min-h-screen bg-gradient-to-br from-stone-950 via-stone-900 to-rose-950/40 relative">
       <BackgroundPaths className="opacity-20 text-rose-400" />
+      <Link
+        to="/"
+        className="fixed top-5 left-5 z-50 lg:hidden text-2xl font-black tracking-tighter text-white/80 hover:text-white transition-colors duration-200"
+      >
+        <span className="text-rose-500">MED</span>XI
+      </Link>
       <motion.div
         initial={{ opacity: 1 }}
         animate={
@@ -185,11 +183,18 @@ const Login = () => {
             <p className="inline-block rounded-full border border-white/30 px-4 py-1 text-xs tracking-wide uppercase">
               Virtual Care Platform
             </p>
-            <h1 className="mt-8 text-6xl font-black tracking-tight">MEDXI</h1>
+            <h1 className="mt-8 block text-6xl font-black tracking-tight">MEDXI</h1>
             <p className="mt-6 max-w-md text-lg text-rose-100">
               Smarter care for patients and providers. Monitor health insights,
               appointments, and communication in one place.
             </p>
+            <Link
+              to="/"
+              className="group mt-6 inline-flex items-center gap-2 rounded-full border border-white/30 bg-white/5 px-4 py-2 text-sm font-medium text-rose-100 backdrop-blur-sm transition-all hover:border-white/60 hover:bg-white/10 hover:text-white"
+            >
+              <span aria-hidden="true" className="transition-transform group-hover:-translate-x-0.5">←</span>
+              Back to home
+            </Link>
           </div>
           <p className="text-sm text-rose-200/90">
             Secure healthcare companion for modern care teams.

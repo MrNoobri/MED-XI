@@ -8,6 +8,7 @@ const mongoose = require("mongoose");
 const cors = require("cors");
 const cookieParser = require("cookie-parser");
 const path = require("path");
+const fs = require("fs");
 const helmet = require("helmet");
 const rateLimit = require("express-rate-limit");
 const mongoSanitize = require("express-mongo-sanitize");
@@ -15,6 +16,8 @@ const { verifyToken } = require("./utils/jwt.util");
 
 const app = express();
 const httpServer = http.createServer(app);
+const clientDistPath = path.resolve(__dirname, "../client/dist");
+const clientIndexPath = path.join(clientDistPath, "index.html");
 
 const defaultClientOrigins = ["http://localhost:5173", "http://localhost:5174"];
 const allowedClientOrigins = (process.env.CLIENT_URL || defaultClientOrigins.join(","))
@@ -35,6 +38,19 @@ const corsOriginDelegate = (origin, callback) => {
   return callback(new Error(`Not allowed by CORS: ${origin}`));
 };
 
+const getCookieValue = (cookieHeader, name) => {
+  if (!cookieHeader) return null;
+
+  for (const part of cookieHeader.split(";")) {
+    const [rawKey, ...rest] = part.trim().split("=");
+    if (rawKey === name) {
+      return decodeURIComponent(rest.join("="));
+    }
+  }
+
+  return null;
+};
+
 // Socket.io
 const io = new Server(httpServer, {
   cors: { origin: corsOriginDelegate, credentials: true },
@@ -42,7 +58,9 @@ const io = new Server(httpServer, {
 
 // Socket.io auth middleware
 io.use((socket, next) => {
-  const token = socket.handshake.auth?.token;
+  const token =
+    socket.handshake.auth?.token ||
+    getCookieValue(socket.handshake.headers?.cookie, "accessToken");
   if (!token) return next(new Error("Authentication required"));
   const decoded = verifyToken(token);
   if (!decoded) return next(new Error("Invalid token"));
@@ -119,7 +137,36 @@ app.use(
     credentials: true,
   }),
 );
-app.use(helmet({ crossOriginResourcePolicy: { policy: "cross-origin" } }));
+app.use(
+  helmet({
+    crossOriginResourcePolicy: { policy: "cross-origin" },
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        connectSrc: [
+          "'self'",
+          "https://prod.spline.design",
+          "https://*.spline.design",
+          "https://unpkg.com",
+          "wss:",
+          "ws:",
+        ],
+        imgSrc: ["'self'", "data:", "blob:", "https:"],
+        styleSrc: ["'self'", "'unsafe-inline'", "https:"],
+        scriptSrc: [
+          "'self'",
+          "'unsafe-inline'",
+          "'unsafe-eval'",
+          "https:",
+          "https://unpkg.com",
+        ],
+        fontSrc: ["'self'", "data:", "https:"],
+        mediaSrc: ["'self'", "data:", "blob:", "https:"],
+        workerSrc: ["'self'", "blob:", "https://unpkg.com"],
+      },
+    },
+  }),
+);
 // NoSQL injection prevention (Express 5 compatible — req.query is read-only)
 app.use((req, res, next) => {
   if (req.body && typeof req.body === "object") mongoSanitize.sanitize(req.body);
@@ -130,12 +177,20 @@ app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser());
 
 // Rate limiter
+const isDevelopment = process.env.NODE_ENV !== "production";
+
 const generalLimiter = rateLimit({
   windowMs: 1 * 60 * 1000, // 1 minute
-  max: 100,
+  max: isDevelopment ? 1000 : 300,
   standardHeaders: true,
   legacyHeaders: false,
-  message: { success: false, message: "Too many requests, please try again later" },
+  skip: (req) =>
+    isDevelopment &&
+    (req.path === "/auth/me" || req.path === "/auth/refresh"),
+  message: {
+    success: false,
+    message: "Too many requests, please try again later",
+  },
 });
 
 app.use("/api", generalLimiter);
@@ -174,6 +229,15 @@ app.use("/api/gamification", require("./routes/gamification.routes"));
 app.use("/api/admin", require("./routes/admin.routes"));
 app.use("/api/export", require("./routes/export.routes"));
 app.use("/api/feedback", require("./routes/feedback.routes"));
+app.use("/api/recipes", require("./routes/recipe.routes"));
+
+if (fs.existsSync(clientIndexPath)) {
+  app.use(express.static(clientDistPath));
+
+  app.get(/^\/(?!api|uploads).*/, (req, res) => {
+    res.sendFile(clientIndexPath);
+  });
+}
 
 // Error handling middleware
 app.use((err, req, res, next) => {

@@ -18,6 +18,7 @@ import {
   SunMedium,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
+import { useToast } from "../context/ToastContext";
 import { useTheme } from "../context/ThemeContext";
 import OverviewTab from "../components/provider/OverviewTab";
 import CalendarTab from "../components/provider/CalendarTab";
@@ -26,7 +27,6 @@ import MessagesTab from "../components/provider/MessagesTab";
 import AlertsTab from "../components/provider/AlertsTab";
 import { appointmentsAPI, alertsAPI, messagesAPI } from "../api";
 import DashboardDock from "../components/patient/DashboardDock";
-import { BackgroundPaths } from "@/components/ui/background-paths";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -75,6 +75,7 @@ const ProviderDashboard = () => {
   const { theme, mode, setTheme, setMode } = useTheme();
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState("overview");
+  const [selectedPatient, setSelectedPatient] = useState(null);
   const [showSplash, setShowSplash] = useState(true);
   const [pastHero, setPastHero] = useState(false);
   const heroRef = useRef(null);
@@ -118,15 +119,17 @@ const ProviderDashboard = () => {
 
   // ── React Query: patients, appointments, messages, alerts ──
   const { data: patients } = useQuery({
-    queryKey: ["providerPatients"],
+    queryKey: ["providerPatients", user?._id],
     queryFn: async () => {
       const response = await appointmentsAPI.getProviderPatients();
       return response.data.data;
     },
+    retry: 3,
+    retryDelay: (attemptIndex) => Math.min(1000 * 2 ** attemptIndex, 30000),
   });
 
   const { data: todayAppointments } = useQuery({
-    queryKey: ["appointments", "today"],
+    queryKey: ["appointments", "today", user?._id],
     queryFn: async () => {
       const today = new Date();
       today.setHours(0, 0, 0, 0);
@@ -138,18 +141,22 @@ const ProviderDashboard = () => {
       });
       return response.data.data;
     },
+    retry: 3,
+    retryDelay: (attemptIndex) => Math.min(1000 * 2 ** attemptIndex, 30000),
   });
 
   const { data: unreadMessagesData } = useQuery({
-    queryKey: ["unreadMessages"],
+    queryKey: ["unreadMessages", user?._id],
     queryFn: async () => {
       const response = await messagesAPI.getUnreadCount();
       return response.data.data?.count || 0;
     },
+    retry: 3,
+    retryDelay: (attemptIndex) => Math.min(1000 * 2 ** attemptIndex, 30000),
   });
 
   const { data: patientAlerts } = useQuery({
-    queryKey: ["patientAlerts", patients?.map((p) => p._id)],
+    queryKey: ["patientAlerts", patients?.map((p) => p._id).join(",") || ""],
     queryFn: async () => {
       if (!patients || patients.length === 0) return [];
       const ids = patients.map((p) => p._id).join(",");
@@ -160,11 +167,32 @@ const ProviderDashboard = () => {
       return response.data.data;
     },
     enabled: !!patients && patients.length > 0,
+    retry: 3,
+    retryDelay: (attemptIndex) => Math.min(1000 * 2 ** attemptIndex, 30000),
+    onError: (error) => {
+      // If we get a 401, explicitly logout
+      if (error?.response?.status === 401) {
+        logout();
+      }
+    },
   });
 
   const activeAlertsCount = (patientAlerts || []).filter(
     (a) => !a.isAcknowledged,
   ).length;
+
+  const openPatient = (patientId) => {
+    const patient = (patients || []).find((p) => p._id === patientId);
+    if (patient) {
+      setSelectedPatient(patient);
+      setActiveTab("patients");
+      setTimeout(() => {
+        document.getElementById("dashboard-tabs")?.scrollIntoView({ behavior: "smooth" });
+      }, 100);
+    } else {
+      setActiveTab("patients");
+    }
+  };
 
   const handleLogout = async () => {
     await logout();
@@ -342,8 +370,6 @@ const ProviderDashboard = () => {
         className="relative z-10 w-full min-h-screen pb-28 transition-[margin] duration-300"
         style={{ opacity: dashboardOpacity, y: dashboardY }}
       >
-        {/* Animated path lines behind dashboard */}
-        <BackgroundPaths className="opacity-30 fixed inset-0 z-0 pointer-events-none" />
         <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 relative z-[1]">
           <div id="dashboard-tabs">
             {/* Tab Content */}
@@ -354,12 +380,19 @@ const ProviderDashboard = () => {
                 patientAlerts={patientAlerts}
                 unreadMessages={unreadMessagesData}
                 onSwitchTab={setActiveTab}
+                onPatientClick={openPatient}
               />
             )}
 
             {activeTab === "calendar" && <CalendarTab />}
 
-            {activeTab === "patients" && <PatientsTab patients={patients} />}
+            {activeTab === "patients" && (
+              <PatientsTab
+                patients={patients}
+                selectedPatient={selectedPatient}
+                onSelectPatient={(p) => setSelectedPatient(p)}
+              />
+            )}
 
             {activeTab === "messages" && <MessagesTab />}
 
@@ -367,7 +400,7 @@ const ProviderDashboard = () => {
               <AlertsTab
                 patientAlerts={patientAlerts}
                 patients={patients}
-                onPatientClick={() => setActiveTab("patients")}
+                onPatientClick={openPatient}
               />
             )}
           </div>

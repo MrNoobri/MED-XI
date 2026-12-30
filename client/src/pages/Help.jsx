@@ -1,7 +1,6 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router";
 import {
-  ArrowLeft,
   HelpCircle,
   ChevronDown,
   Star,
@@ -25,7 +24,7 @@ const FEEDBACK_CATEGORIES = [
 ];
 
 export default function Help() {
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
   const navigate = useNavigate();
   const toast = useToast();
 
@@ -45,7 +44,9 @@ export default function Help() {
       : faqItems.filter((f) => f.category === faqCategory);
 
   const handleSidebarNav = (tabId) => {
-    navigate("/dashboard", { state: { tab: tabId } });
+    const dashboardPath =
+      user?.role === "provider" ? "/provider/dashboard" : "/dashboard";
+    navigate(dashboardPath, { state: { tab: tabId } });
   };
 
   const submitMutation = useMutation({
@@ -58,6 +59,10 @@ export default function Help() {
       setMessage("");
     },
     onError: (err) => {
+      if (err?.response?.status === 401) {
+        logout();
+        return;
+      }
       toast.error(
         err?.response?.data?.message || "Failed to submit feedback. Please try again.",
       );
@@ -82,35 +87,25 @@ export default function Help() {
   };
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="relative min-h-screen bg-transparent">
       <DashboardDock
         activeTab="help"
         onTabChange={handleSidebarNav}
         role={user?.role || "patient"}
       />
 
-      <div className="flex justify-center">
+      <div className="relative z-10 flex justify-center">
         <div className="w-full max-w-5xl px-4 sm:px-6 lg:px-8 py-8 pb-28">
           {/* Header */}
           <div className="mb-8">
-            <div className="flex items-center justify-between">
-              <div>
-                <h1 className="text-3xl font-bold text-foreground flex items-center gap-3">
-                  <HelpCircle className="w-8 h-8 text-primary" />
-                  Help Center
-                </h1>
-                <p className="text-muted-foreground mt-2">
-                  Find answers to common questions and share your feedback
-                </p>
-              </div>
-              <Button
-                variant="outline"
-                onClick={() => navigate(-1)}
-                className="gap-2"
-              >
-                <ArrowLeft className="w-4 h-4" />
-                Back
-              </Button>
+            <div>
+              <h1 className="text-3xl font-bold text-foreground flex items-center gap-3">
+                <HelpCircle className="w-8 h-8 text-primary" />
+                Help Center
+              </h1>
+              <p className="text-muted-foreground mt-2">
+                Find answers to common questions and share your feedback
+              </p>
             </div>
           </div>
 

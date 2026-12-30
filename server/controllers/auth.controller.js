@@ -1,4 +1,8 @@
 const User = require("../models/User.model");
+const HealthMetric = require("../models/HealthMetric.model");
+const Alert = require("../models/Alert.model");
+const Appointment = require("../models/Appointment.model");
+const Message = require("../models/Message.model");
 const crypto = require("crypto");
 const { google } = require("googleapis");
 const {
@@ -24,6 +28,25 @@ const oauthClient = new google.auth.OAuth2(
 );
 
 const GOOGLE_SCOPES = ["openid", "email", "profile"];
+const isProduction = process.env.NODE_ENV === "production";
+
+const getCookieOptions = (maxAge) => ({
+  httpOnly: true,
+  sameSite: isProduction ? "none" : "lax",
+  secure: isProduction,
+  path: "/",
+  maxAge,
+});
+
+const setAuthCookies = (res, accessToken, refreshToken) => {
+  res.cookie("accessToken", accessToken, getCookieOptions(60 * 60 * 1000));
+  res.cookie("refreshToken", refreshToken, getCookieOptions(7 * 24 * 60 * 60 * 1000));
+};
+
+const clearAuthCookies = (res) => {
+  res.clearCookie("accessToken", getCookieOptions());
+  res.clearCookie("refreshToken", getCookieOptions());
+};
 
 const parseName = (fullName = "") => {
   const parts = fullName.trim().split(/\s+/).filter(Boolean);
@@ -173,8 +196,10 @@ const handleGoogleCallback = async (req, res) => {
     const oauthStatus =
       mode === "signup" && isNewUser ? "needs_password" : "success";
 
+    setAuthCookies(res, accessToken, refreshToken);
+
     return res.redirect(
-      `${clientUrl}${oauthTarget}?oauth=${oauthStatus}&accessToken=${encodeURIComponent(accessToken)}&refreshToken=${encodeURIComponent(refreshToken)}&redirect=${encodeURIComponent(redirectPath)}`,
+      `${clientUrl}${oauthTarget}?oauth=${oauthStatus}&redirect=${encodeURIComponent(redirectPath)}`,
     );
   } catch (error) {
     console.error("Google callback error:", error);
@@ -269,8 +294,8 @@ const updatePreferences = async (req, res) => {
     }
 
     user.uiPreferences = {
-      theme: incomingTheme || user.uiPreferences?.theme || "midnight",
-      mode: incomingMode || user.uiPreferences?.mode || "light",
+      theme: incomingTheme || user.uiPreferences?.theme || "crimson",
+      mode: incomingMode || user.uiPreferences?.mode || "dark",
     };
 
     await user.save();
@@ -306,8 +331,15 @@ const updatePreferences = async (req, res) => {
  */
 const register = async (req, res) => {
   try {
-    const { email, password, role, profile, providerInfo, patientInfo } =
-      req.body;
+    const {
+      email,
+      password,
+      role,
+      profile,
+      providerInfo,
+      patientInfo,
+      healthInfo,
+    } = req.body;
 
     // Validate email format
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
@@ -366,8 +398,54 @@ const register = async (req, res) => {
       userData.providerInfo = providerInfo;
     }
 
-    if (role === "patient" && patientInfo) {
-      userData.patientInfo = patientInfo;
+    if (role === "patient") {
+      const mergedPatientInfo = { ...(patientInfo || {}) };
+
+      if (healthInfo && typeof healthInfo === "object") {
+        if (healthInfo.heightCm !== undefined) {
+          mergedPatientInfo.heightCm = Number(healthInfo.heightCm) || undefined;
+        }
+        if (healthInfo.weightKg !== undefined) {
+          mergedPatientInfo.weightKg = Number(healthInfo.weightKg) || undefined;
+        }
+        if (healthInfo.medicalHistory !== undefined) {
+          // Accept either an array or a free-text string (split on newline/comma)
+          mergedPatientInfo.medicalHistory = Array.isArray(
+            healthInfo.medicalHistory,
+          )
+            ? healthInfo.medicalHistory
+            : String(healthInfo.medicalHistory)
+                .split(/[\n,]+/)
+                .map((s) => s.trim())
+                .filter(Boolean);
+        }
+        if (
+          healthInfo.insuranceProvider !== undefined ||
+          healthInfo.insurancePolicyNumber !== undefined
+        ) {
+          mergedPatientInfo.insurance = {
+            provider: healthInfo.insuranceProvider || undefined,
+            policyNumber: healthInfo.insurancePolicyNumber || undefined,
+          };
+        }
+        if (healthInfo.goals && typeof healthInfo.goals === "object") {
+          mergedPatientInfo.goals = {
+            steps: healthInfo.goals.steps
+              ? Number(healthInfo.goals.steps)
+              : undefined,
+            calories: healthInfo.goals.calories
+              ? Number(healthInfo.goals.calories)
+              : undefined,
+            sleep: healthInfo.goals.sleep
+              ? Number(healthInfo.goals.sleep)
+              : undefined,
+          };
+        }
+      }
+
+      if (Object.keys(mergedPatientInfo).length > 0) {
+        userData.patientInfo = mergedPatientInfo;
+      }
     }
 
     // Generate email verification token
@@ -400,6 +478,8 @@ const register = async (req, res) => {
     // Save refresh token
     user.refreshToken = refreshToken;
     await user.save();
+
+    setAuthCookies(res, accessToken, refreshToken);
 
     // Log registration
     await createAuditLog(user._id, user.role, "register", {
@@ -468,6 +548,8 @@ const login = async (req, res) => {
     user.lastLogin = new Date();
     await user.save();
 
+    setAuthCookies(res, accessToken, refreshToken);
+
     // Log login
     await createAuditLog(user._id, user.role, "login", {
       ipAddress: req.ip,
@@ -501,7 +583,7 @@ const login = async (req, res) => {
  */
 const refreshAccessToken = async (req, res) => {
   try {
-    const { refreshToken } = req.body;
+    const refreshToken = req.body?.refreshToken || req.cookies?.refreshToken;
 
     if (!refreshToken) {
       return res.status(400).json({
@@ -529,6 +611,7 @@ const refreshAccessToken = async (req, res) => {
 
     // Generate new access token
     const newAccessToken = generateAccessToken(user._id, user.role);
+    res.cookie("accessToken", newAccessToken, getCookieOptions(60 * 60 * 1000));
 
     res.json({
       success: true,
@@ -560,6 +643,8 @@ const logout = async (req, res) => {
         userAgent: req.headers["user-agent"],
       });
     }
+
+    clearAuthCookies(res);
 
     res.json({
       success: true,
@@ -687,10 +772,10 @@ const forgotPassword = async (req, res) => {
     await user.save({ validateBeforeSave: false });
 
     try {
-      const resetUrl = `${
-        process.env.CLIENT_URL || "http://localhost:5173"
-      }/reset-password/${resetToken}`;
-      const emailResult = await emailService.sendPasswordResetEmail(user.email, {
+      const clientBase = (process.env.CLIENT_URL || "http://localhost:5173").split(",")[0].trim();
+      const resetUrl = `${clientBase}/reset-password/${resetToken}`;
+      const emailResult = await emailService.sendPasswordResetEmail({
+        to: user.email,
         name: user.profile?.firstName || "User",
         resetUrl,
       });
@@ -783,6 +868,157 @@ const resetPassword = async (req, res) => {
   }
 };
 
+/**
+ * Update authenticated user's profile fields (personal/medical/provider info)
+ */
+const updateProfile = async (req, res) => {
+  try {
+    const user = await User.findById(req.user._id);
+    if (!user || !user.isActive) {
+      return res.status(404).json({ success: false, message: "User not found" });
+    }
+
+    const { profile, patientInfo, providerInfo, privacySettings } = req.body;
+
+    if (profile) {
+      const allowed = ["firstName", "lastName", "phone", "dateOfBirth", "gender", "address"];
+      allowed.forEach((key) => {
+        if (profile[key] !== undefined) {
+          user.profile[key] = profile[key];
+        }
+      });
+    }
+
+    if (patientInfo && user.role === "patient") {
+      const allowed = [
+        "emergencyContact",
+        "bloodType",
+        "allergies",
+        "medications",
+        "medicalHistory",
+        "heightCm",
+        "weightKg",
+        "insurance",
+        "goals",
+      ];
+      allowed.forEach((key) => {
+        if (patientInfo[key] !== undefined) {
+          user.patientInfo[key] = patientInfo[key];
+        }
+      });
+    }
+
+    if (providerInfo && user.role === "provider") {
+      const allowed = ["specialization", "licenseNumber", "yearsOfExperience", "bio"];
+      allowed.forEach((key) => {
+        if (providerInfo[key] !== undefined) {
+          user.providerInfo[key] = providerInfo[key];
+        }
+      });
+    }
+
+    if (privacySettings) {
+      if (typeof privacySettings.shareDataWithProviders === "boolean") {
+        user.privacySettings.shareDataWithProviders = privacySettings.shareDataWithProviders;
+      }
+      if (typeof privacySettings.allowNotifications === "boolean") {
+        user.privacySettings.allowNotifications = privacySettings.allowNotifications;
+      }
+    }
+
+    await user.save();
+
+    await createAuditLog(user._id, user.role, "settings-changed", {
+      ipAddress: req.ip,
+      userAgent: req.headers["user-agent"],
+      metadata: { section: "profile" },
+    });
+
+    return res.json({ success: true, message: "Profile updated", data: { user: user.toJSON() } });
+  } catch (error) {
+    console.error("Update profile error:", error);
+    return res.status(500).json({ success: false, message: "Failed to update profile" });
+  }
+};
+
+/**
+ * Change password while logged in — invalidates session on success (FR1.22/FR1.23)
+ */
+const changePassword = async (req, res) => {
+  try {
+    const { currentPassword, newPassword } = req.body;
+
+    if (!currentPassword || !newPassword) {
+      return res.status(400).json({ success: false, message: "Current and new password are required" });
+    }
+    if (newPassword.length < 8) {
+      return res.status(400).json({ success: false, message: "Password must be at least 8 characters" });
+    }
+    if (!/[A-Z]/.test(newPassword)) {
+      return res.status(400).json({ success: false, message: "Password must contain at least one uppercase letter" });
+    }
+    if (!/[0-9]/.test(newPassword)) {
+      return res.status(400).json({ success: false, message: "Password must contain at least one number" });
+    }
+
+    const user = await User.findById(req.user._id).select("+password");
+    if (!user || !user.isActive) {
+      return res.status(404).json({ success: false, message: "User not found" });
+    }
+
+    const isValid = await user.comparePassword(currentPassword);
+    if (!isValid) {
+      return res.status(401).json({ success: false, message: "Current password is incorrect" });
+    }
+
+    user.password = newPassword;
+    user.refreshToken = null; // invalidate all sessions (FR1.23)
+    await user.save();
+
+    await createAuditLog(user._id, user.role, "password-changed", {
+      ipAddress: req.ip,
+      userAgent: req.headers["user-agent"],
+    });
+
+    clearAuthCookies(res);
+
+    return res.json({ success: true, message: "Password changed. Please log in again." });
+  } catch (error) {
+    console.error("Change password error:", error);
+    return res.status(500).json({ success: false, message: "Failed to change password" });
+  }
+};
+
+/**
+ * Self-service account deletion — removes all user data (FR1.8)
+ */
+const deleteAccount = async (req, res) => {
+  try {
+    const userId = req.user._id;
+
+    await Promise.all([
+      HealthMetric.deleteMany({ userId }),
+      Alert.deleteMany({ userId }),
+      Appointment.deleteMany({ $or: [{ patientId: userId }, { providerId: userId }] }),
+      Message.deleteMany({ $or: [{ senderId: userId }, { recipientId: userId }] }),
+    ]);
+
+    await User.findByIdAndDelete(userId);
+
+    await createAuditLog(userId, req.user.role, "account-deleted-self", {
+      ipAddress: req.ip,
+      userAgent: req.headers["user-agent"],
+    });
+
+    clearAuthCookies(res);
+
+    return res.json({ success: true, message: "Account deleted successfully" });
+  } catch (error) {
+    console.error("Delete account error:", error);
+    return res.status(500).json({ success: false, message: "Failed to delete account" });
+  }
+};
+
 module.exports = {
   register,
   login,
@@ -790,6 +1026,9 @@ module.exports = {
   handleGoogleCallback,
   setPassword,
   updatePreferences,
+  updateProfile,
+  changePassword,
+  deleteAccount,
   refreshAccessToken,
   logout,
   getCurrentUser,

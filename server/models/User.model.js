@@ -104,6 +104,17 @@ const userSchema = new mongoose.Schema(
       allergies: [String],
       medications: [String],
       medicalHistory: [String],
+      heightCm: Number,
+      weightKg: Number,
+      insurance: {
+        provider: String,
+        policyNumber: String,
+      },
+      goals: {
+        steps: Number,
+        calories: Number,
+        sleep: Number,
+      },
     },
     privacySettings: {
       shareDataWithProviders: {
@@ -119,12 +130,12 @@ const userSchema = new mongoose.Schema(
       theme: {
         type: String,
         enum: ["crimson", "medical", "midnight", "emerald"],
-        default: "midnight",
+        default: "crimson",
       },
       mode: {
         type: String,
         enum: ["light", "dark"],
-        default: "light",
+        default: "dark",
       },
     },
     isActive: {

@@ -4,6 +4,8 @@ import React, {
   useRef,
   useCallback,
   useMemo,
+  lazy,
+  Suspense,
 } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
@@ -14,7 +16,6 @@ import {
   useTransform,
 } from "framer-motion";
 import {
-  Activity,
   AlertTriangle,
   Plus,
 } from "lucide-react";
@@ -23,44 +24,31 @@ import { useAuth } from "../context/AuthContext";
 import { useTheme } from "../context/ThemeContext";
 import { useSocket } from "../context/SocketContext";
 import DraggableGrid from "../components/patient/DraggableGrid";
-import AddMetricModal from "../components/health/AddMetricModal";
 import RecipesWidget from "../components/dashboard/RecipesWidget";
-import WearableDevices from "../components/wearables/WearableDevices";
-import GoogleFitConnect from "../components/GoogleFitConnect";
 import FitMetricTile from "../components/patient/FitMetricTile";
 import ActivityOverview from "../components/patient/ActivityOverview";
 import PatientInsights from "../components/patient/PatientInsights";
 import PatientHero from "../components/patient/PatientHero";
 import DashboardDock from "../components/patient/DashboardDock";
-import WellnessScoreRing from "../components/gamification/WellnessScoreRing";
 import StreakCounter from "../components/gamification/StreakCounter";
 import LevelBadge from "../components/gamification/LevelBadge";
 import DailyChallenges from "../components/gamification/DailyChallenges";
-import MetricDetailModal from "../components/patient/MetricDetailModal";
-import MedicationDashboard from "../components/medication/MedicationDashboard";
-import MessagesTab from "../components/patient/MessagesTab";
-import AppointmentsCalendar from "../components/appointments/AppointmentsCalendar";
-import { BackgroundPaths } from "@/components/ui/background-paths";
-import {
-  ExpandableChat,
-  ExpandableChatHeader,
-  ExpandableChatBody,
-  ExpandableChatFooter,
-} from "@/components/ui/expandable-chat";
-import {
-  ChatBubble,
-  ChatBubbleAvatar,
-  ChatBubbleMessage,
-} from "@/components/ui/chat-bubble";
-import { ChatInput } from "@/components/ui/chat-input";
-import { ChatMessageList } from "@/components/ui/chat-message-list";
-import { CornerDownLeft, Sparkles } from "lucide-react";
 
-import { healthMetricsAPI, alertsAPI, chatbotAPI, gamificationAPI } from "../api";
+import { healthMetricsAPI, alertsAPI, gamificationAPI } from "../api";
 import { useToast } from "../context/ToastContext";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
+
+// Lazy-loaded heavy components
+const AddMetricModal = lazy(() => import("../components/health/AddMetricModal"));
+const MetricDetailModal = lazy(() => import("../components/patient/MetricDetailModal"));
+const ExpandableChatWidget = lazy(() => import("../components/patient/ExpandableChatWidget"));
+const WearableDevices = lazy(() => import("../components/wearables/WearableDevices"));
+const GoogleFitConnect = lazy(() => import("../components/GoogleFitConnect"));
+const MedicationDashboard = lazy(() => import("../components/medication/MedicationDashboard"));
+const MessagesTab = lazy(() => import("../components/patient/MessagesTab"));
+const AppointmentsCalendar = lazy(() => import("../components/appointments/AppointmentsCalendar"));
 
 /* ──── Alerts Banner ──── */
 const AlertsSection = ({ alertsData, onViewAllAlerts, theme }) => {
@@ -214,171 +202,6 @@ const CriticalAlertBanner = ({ criticalAlerts, onNavigateAlerts }) => {
 
 
 /* ════════════════════════════════════════════════════
-   ██  EXPANDABLE AI CHAT WIDGET  ██
-   ════════════════════════════════════════════════════ */
-const SAMPLE_QUESTIONS = [
-  "What should my blood pressure be?",
-  "Tips for better sleep",
-  "How to manage diabetes",
-  "Healthy meal ideas",
-  "What does my heart rate mean?",
-  "How much water should I drink?",
-];
-
-const ExpandableChatWidget = () => {
-  const { user } = useAuth();
-  const messageIdRef = useRef(2);
-  const userInitials = user?.profile
-    ? `${user.profile.firstName?.[0] ?? ""}${user.profile.lastName?.[0] ?? ""}`.toUpperCase() ||
-      "ME"
-    : "ME";
-  const [messages, setMessages] = useState([
-    {
-      id: 1,
-      content:
-        "Hello! I'm your MEDXI AI health assistant. How can I help you today?",
-      sender: "ai",
-    },
-  ]);
-  const [input, setInput] = useState("");
-  const [isLoading, setIsLoading] = useState(false);
-
-  const handleSend = async (text) => {
-    if (!text.trim() || isLoading) return;
-    const userMsgId = messageIdRef.current++;
-    setMessages((prev) => [
-      ...prev,
-      { id: userMsgId, content: text, sender: "user" },
-    ]);
-    setInput("");
-    setIsLoading(true);
-
-    try {
-      const response = await chatbotAPI.sendMessage(text);
-      const reply =
-        response.data?.data?.reply ||
-        response.data?.data?.response ||
-        response.data?.reply ||
-        "I'm not sure how to respond to that.";
-      const aiMsgId = messageIdRef.current++;
-      setMessages((prev) => [
-        ...prev,
-        { id: aiMsgId, content: reply, sender: "ai" },
-      ]);
-    } catch (err) {
-      const errMsgId = messageIdRef.current++;
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: errMsgId,
-          content:
-            "Sorry, I'm having trouble connecting right now. Please try again.",
-          sender: "ai",
-        },
-      ]);
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    handleSend(input);
-  };
-
-  const showSamples = messages.length <= 1 && !isLoading;
-
-  return (
-    <ExpandableChat size="lg" position="bottom-right">
-      <ExpandableChatHeader className="flex-col text-center justify-center bg-gradient-to-r from-primary to-primary/80 text-primary-foreground rounded-t-2xl">
-        <h1 className="text-xl font-semibold">MEDXI AI Assistant</h1>
-        <p className="text-sm opacity-80">Ask me anything about your health</p>
-      </ExpandableChatHeader>
-
-      <ExpandableChatBody>
-        <ChatMessageList>
-          {messages.map((message) => (
-            <ChatBubble
-              key={message.id}
-              variant={message.sender === "user" ? "sent" : "received"}
-            >
-              <ChatBubbleAvatar
-                className="h-8 w-8 shrink-0"
-                fallback={message.sender === "user" ? userInitials : "XI"}
-                variant={message.sender === "user" ? undefined : "ai"}
-              />
-              <ChatBubbleMessage
-                variant={message.sender === "user" ? "sent" : "received"}
-              >
-                {message.content}
-              </ChatBubbleMessage>
-            </ChatBubble>
-          ))}
-
-          {isLoading && (
-            <ChatBubble variant="received">
-              <ChatBubbleAvatar
-                className="h-8 w-8 shrink-0"
-                fallback="XI"
-                variant="ai"
-              />
-              <ChatBubbleMessage isLoading />
-            </ChatBubble>
-          )}
-
-          {/* Predefined sample questions — inside message list so no extra scroll */}
-          {showSamples && (
-            <div className="px-1 pt-2">
-              <p className="text-xs text-muted-foreground mb-2 flex items-center gap-1.5">
-                <Sparkles className="w-3 h-3" />
-                Try asking
-              </p>
-              <div className="flex flex-wrap gap-2">
-                {SAMPLE_QUESTIONS.map((q) => (
-                  <button
-                    key={q}
-                    onClick={() => handleSend(q)}
-                    className="text-xs px-3 py-1.5 rounded-full bg-primary/10 text-primary hover:bg-primary/20 transition-colors border border-primary/20"
-                  >
-                    {q}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-        </ChatMessageList>
-      </ExpandableChatBody>
-
-      <ExpandableChatFooter>
-        <form
-          onSubmit={handleSubmit}
-          className="relative rounded-lg border bg-background focus-within:ring-1 focus-within:ring-ring p-1"
-        >
-          <ChatInput
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            placeholder="Ask about your health..."
-            className="min-h-12 resize-none rounded-lg bg-background border-0 p-3 shadow-none focus-visible:ring-0"
-          />
-          <div className="flex items-center p-3 pt-0 justify-end">
-            <Button
-              type="submit"
-              size="sm"
-              className="gap-1.5"
-              disabled={isLoading}
-              aria-busy={isLoading}
-            >
-              Send
-              <CornerDownLeft className="size-3.5" />
-            </Button>
-          </div>
-        </form>
-      </ExpandableChatFooter>
-    </ExpandableChat>
-  );
-};
-
-/* ════════════════════════════════════════════════════
    ██  PATIENT DASHBOARD  ██
    ════════════════════════════════════════════════════ */
 const PatientDashboard = () => {
@@ -442,6 +265,19 @@ const PatientDashboard = () => {
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
+  useEffect(() => {
+    document.documentElement.style.setProperty(
+      "--patient-dashboard-content-bg-opacity",
+      pastHero ? "1" : "0",
+    );
+
+    return () => {
+      document.documentElement.style.removeProperty(
+        "--patient-dashboard-content-bg-opacity",
+      );
+    };
+  }, [pastHero]);
+
   // ── If arriving with a tab in state (from nav links on other pages), skip hero ──
   useEffect(() => {
     if (!location.state?.tab) return;
@@ -468,13 +304,16 @@ const PatientDashboard = () => {
   const dashboardOpacity = useTransform(scrollYProgress, [0.5, 1], [0, 1]);
 
   // ── Data queries ──
+  const isMetricsTab = activeTab === "overview" || activeTab === "activity";
+
   const { data: dailyTotals } = useQuery({
     queryKey: ["dailyTotals"],
     queryFn: async () => {
       const response = await healthMetricsAPI.getDailyTotals();
       return response.data.data;
     },
-    refetchInterval: 60000,
+    refetchInterval: isMetricsTab ? 60000 : false,
+    refetchIntervalInBackground: false,
   });
 
   // Fallback to latest-ever values so tiles never show "--" when historical data exists
@@ -593,8 +432,8 @@ const PatientDashboard = () => {
       });
       return response.data.data;
     },
-    refetchInterval: 10000,
-    staleTime: 0,
+    staleTime: 30000,
+    refetchOnWindowFocus: true,
   });
 
   // Real-time: refetch alerts when a critical alert socket event arrives
@@ -728,6 +567,7 @@ const PatientDashboard = () => {
     "bloodPressure",
   ];
   const METRIC_ORDER_KEY = "medxi_metric_order";
+  const METRIC_VISIBILITY_KEY = "medxi_metric_visibility";
   const [metricOrder, setMetricOrder] = useState(() => {
     try {
       const saved = localStorage.getItem(METRIC_ORDER_KEY);
@@ -745,14 +585,41 @@ const PatientDashboard = () => {
     } catch {}
     return defaultMetricKeys;
   });
+  const [metricVisibility, setMetricVisibility] = useState(() => {
+    const fallback = Object.fromEntries(defaultMetricKeys.map((key) => [key, true]));
+    try {
+      const saved = localStorage.getItem(METRIC_VISIBILITY_KEY);
+      if (!saved) return fallback;
+      const parsed = JSON.parse(saved);
+      if (!parsed || typeof parsed !== "object") return fallback;
+
+      return defaultMetricKeys.reduce((acc, key) => {
+        acc[key] = typeof parsed[key] === "boolean" ? parsed[key] : true;
+        return acc;
+      }, {});
+    } catch {
+      return fallback;
+    }
+  });
+
+  const visibleMetricOrder = useMemo(
+    () => metricOrder.filter((key) => metricVisibility[key] !== false),
+    [metricOrder, metricVisibility],
+  );
+  const [dashboardToggleMetric, setDashboardToggleMetric] = useState(null);
+  const isSelectedToggleMetricHidden =
+    dashboardToggleMetric != null &&
+    metricVisibility[dashboardToggleMetric] === false;
 
   // After every drag, re-sort items by their grid position (y then x)
   // and re-assign sequential 3-col positions so there are never gaps.
   const handleMetricLayoutChange = useCallback((layout) => {
     if (!layout || layout.length === 0) return;
     const sorted = [...layout].sort((a, b) => a.y - b.y || a.x - b.x);
-    const newOrder = sorted.map((item) => item.i);
+    const visibleOrder = sorted.map((item) => item.i);
     setMetricOrder((prev) => {
+      const hiddenOrder = prev.filter((item) => !visibleOrder.includes(item));
+      const newOrder = [...visibleOrder, ...hiddenOrder];
       if (prev.join() === newOrder.join()) return prev;
       try {
         localStorage.setItem(METRIC_ORDER_KEY, JSON.stringify(newOrder));
@@ -761,8 +628,46 @@ const PatientDashboard = () => {
     });
   }, []);
 
+  const toggleMetricVisibility = useCallback((metricKey) => {
+    setMetricVisibility((prev) => {
+      const next = {
+        ...prev,
+        [metricKey]: !prev[metricKey],
+      };
+      try {
+        localStorage.setItem(METRIC_VISIBILITY_KEY, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  }, []);
+
+  const handleMetricTileSelect = useCallback((metricKey) => {
+    setDashboardToggleMetric((prev) => (prev === metricKey ? null : metricKey));
+  }, []);
+
+  useEffect(() => {
+    if (!dashboardToggleMetric) return;
+    if (isSelectedToggleMetricHidden) return;
+
+    const handlePointerDown = (event) => {
+      const target = event.target;
+      if (
+        target instanceof Element &&
+        target.closest('[data-metric-visibility-tile="true"]')
+      ) {
+        return;
+      }
+      setDashboardToggleMetric(null);
+    };
+
+    document.addEventListener("pointerdown", handlePointerDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+    };
+  }, [dashboardToggleMetric, isSelectedToggleMetricHidden]);
+
   return (
-    <div className="min-h-screen bg-background text-foreground">
+    <div className="relative min-h-screen bg-transparent text-foreground">
       {/* ── Bottom Dock Navigation (appears after scroll) ── */}
       <AnimatePresence>
         {pastHero && (
@@ -896,6 +801,7 @@ const PatientDashboard = () => {
         <PatientHero userName={firstName} heroRef={heroRef} />
       </div>
 
+
       {/* ── Main Dashboard Content ── */}
       <motion.div
         id="patient-content"
@@ -907,8 +813,6 @@ const PatientDashboard = () => {
           opacity: pastHero ? 1 : dashboardOpacity,
         }}
       >
-        {/* Animated path lines behind dashboard */}
-        <BackgroundPaths className="opacity-30 fixed inset-0 z-0 pointer-events-none" />
         <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8 relative z-[1]">
           {/* Header actions */}
           <div className="flex justify-between items-center mb-6">
@@ -982,50 +886,50 @@ const PatientDashboard = () => {
               <Card className="overflow-hidden">
                 <CardHeader className="pb-2">
                   <CardTitle className="text-lg">Your Metrics</CardTitle>
+                  <p className="text-sm text-muted-foreground">
+                    {visibleMetricOrder.length} of {defaultMetricKeys.length} metrics visible on your dashboard
+                  </p>
                 </CardHeader>
                 <CardContent className="overflow-hidden">
-                  <DraggableGrid
-                    cols={{ lg: 3, md: 3, sm: 2, xs: 1 }}
-                    rowHeight={120}
-                    compactType="vertical"
-                    isResizable={false}
-                    persistLayout={false}
-                    onDragStart={() => {
-                      isDragging.current = true;
-                    }}
-                    onDragStop={() => {
-                      setTimeout(() => {
-                        isDragging.current = false;
-                      }, 200);
-                    }}
-                    onLayoutChange={handleMetricLayoutChange}
-                  >
-                    {metricOrder.map((key, i) => (
-                      <div
-                        key={key}
-                        data-grid={{
-                          x: i % 3,
-                          y: Math.floor(i / 3),
-                          w: 1,
-                          h: 1,
-                          minW: 1,
-                          maxW: 1,
-                          minH: 1,
-                          maxH: 1,
-                        }}
-                      >
-                        <div className="h-full cursor-grab active:cursor-grabbing">
-                          <FitMetricTile
-                            metricType={key}
-                            value={latestMetrics?.[key]?.value}
-                            onClick={() => {
-                              if (!isDragging.current) setSelectedMetric(key);
-                            }}
-                          />
+                  {visibleMetricOrder.length > 0 ? (
+                    <DraggableGrid
+                      cols={{ lg: 3, md: 3, sm: 2, xs: 1 }}
+                      rowHeight={120}
+                      compactType="vertical"
+                      isResizable={false}
+                      isDraggable={false}
+                      persistLayout={false}
+                      onLayoutChange={handleMetricLayoutChange}
+                    >
+                      {visibleMetricOrder.map((key, i) => (
+                        <div
+                          key={key}
+                          data-grid={{
+                            x: i % 3,
+                            y: Math.floor(i / 3),
+                            w: 1,
+                            h: 1,
+                            minW: 1,
+                            maxW: 1,
+                            minH: 1,
+                            maxH: 1,
+                          }}
+                        >
+                          <div className="h-full">
+                            <FitMetricTile
+                              metricType={key}
+                              value={latestMetrics?.[key]?.value}
+                              onClick={() => setSelectedMetric(key)}
+                            />
+                          </div>
                         </div>
-                      </div>
-                    ))}
-                  </DraggableGrid>
+                      ))}
+                    </DraggableGrid>
+                  ) : (
+                    <div className="flex min-h-[180px] items-center justify-center rounded-2xl border border-dashed border-border/70 bg-muted/20 p-6 text-center text-sm text-muted-foreground">
+                      Turn at least one metric on in the Activity tab to show it here.
+                    </div>
+                  )}
                 </CardContent>
               </Card>
 
@@ -1046,16 +950,31 @@ const PatientDashboard = () => {
           {activeTab === "activity" && (
             <div className="space-y-8">
               <section>
-                <h3 className="text-lg font-semibold text-foreground mb-4">
-                  Metric Tiles
-                </h3>
-                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-                  {defaultMetricKeys.map((key) => (
+                <div className="mb-4 flex items-end justify-between gap-3">
+                  <div>
+                    <h3 className="text-lg font-semibold text-foreground">
+                      Metric Tiles
+                    </h3>
+                    <p className="text-sm text-muted-foreground">
+                      Toggle which metrics appear in the dashboard overview.
+                    </p>
+                  </div>
+                  <p className="text-sm text-muted-foreground">
+                    {visibleMetricOrder.length} visible
+                  </p>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                  {metricOrder.map((key) => (
                     <FitMetricTile
                       key={key}
                       metricType={key}
                       value={latestMetrics?.[key]?.value}
-                      onClick={() => setSelectedMetric(key)}
+                      showDashboardToggle={dashboardToggleMetric === key}
+                      isDashboardVisible={metricVisibility[key] !== false}
+                      isActivityHidden={metricVisibility[key] === false}
+                      isVisibilityControlTile
+                      onToggleDashboardVisible={() => toggleMetricVisibility(key)}
+                      onClick={() => handleMetricTileSelect(key)}
                     />
                   ))}
                 </div>
@@ -1066,49 +985,45 @@ const PatientDashboard = () => {
             </div>
           )}
 
-          {/* ── Appointments Tab (full calendar inline) ── */}
-          {activeTab === "appointments" && <AppointmentsCalendar />}
-
-          {/* ── Messages Tab ── */}
-          {activeTab === "messages" && <MessagesTab />}
-
-          {/* ── Medications Tab ── */}
-          {activeTab === "medications" && <MedicationDashboard />}
-
-          {/* ── Wearables Tab ── */}
-          {activeTab === "wearables" && (
-            <div className="space-y-6">
-              <GoogleFitConnect />
-              <WearableDevices
-                isSimulating={isSimulating}
-                simulatorData={simulatorData}
-                onStartSimulator={startSimulator}
-                onStopSimulator={stopSimulator}
-              />
-            </div>
-          )}
+          {/* ── Lazy-loaded tabs ── */}
+          <Suspense fallback={<div className="flex justify-center py-12"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary" /></div>}>
+            {activeTab === "appointments" && <AppointmentsCalendar />}
+            {activeTab === "messages" && <MessagesTab />}
+            {activeTab === "medications" && <MedicationDashboard />}
+            {activeTab === "wearables" && (
+              <div className="space-y-6">
+                <GoogleFitConnect />
+                <WearableDevices
+                  isSimulating={isSimulating}
+                  simulatorData={simulatorData}
+                  onStartSimulator={startSimulator}
+                  onStopSimulator={stopSimulator}
+                />
+              </div>
+            )}
+          </Suspense>
         </main>
       </motion.div>
 
-      {/* ── Metric Detail Modal ── */}
-      <MetricDetailModal
-        metricType={selectedMetric}
-        value={latestMetrics?.[selectedMetric]?.value}
-        metricHistory={metricHistory}
-        isOpen={!!selectedMetric}
-        onClose={() => setSelectedMetric(null)}
-        onMetricAdded={refetchMetrics}
-      />
+      {/* ── Lazy-loaded modals & chat ── */}
+      <Suspense fallback={null}>
+        <MetricDetailModal
+          metricType={selectedMetric}
+          value={latestMetrics?.[selectedMetric]?.value}
+          metricHistory={metricHistory}
+          isOpen={!!selectedMetric}
+          onClose={() => setSelectedMetric(null)}
+          onMetricAdded={refetchMetrics}
+        />
 
-      {/* ── Expandable AI Chat (appears after scroll) ── */}
-      {pastHero && <ExpandableChatWidget />}
+        {pastHero && <ExpandableChatWidget />}
 
-      {/* ── Modals ── */}
-      <AddMetricModal
-        isOpen={showAddModal}
-        onClose={() => setShowAddModal(false)}
-        onSuccess={refetchMetrics}
-      />
+        <AddMetricModal
+          isOpen={showAddModal}
+          onClose={() => setShowAddModal(false)}
+          onSuccess={refetchMetrics}
+        />
+      </Suspense>
     </div>
   );
 };

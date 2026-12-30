@@ -1,9 +1,7 @@
-import React, { useState, useCallback, useRef } from "react";
+import React from "react";
 import { motion, useScroll, useTransform } from "framer-motion";
-import { SplineScene } from "@/components/ui/splite";
 import { Spotlight } from "@/components/ui/spotlight";
 import { BackgroundPaths } from "@/components/ui/background-paths";
-import { cn } from "@/lib/utils";
 
 export default function PatientHero({ userName, heroRef }) {
   const { scrollYProgress } = useScroll({
@@ -16,36 +14,10 @@ export default function PatientHero({ userName, heroRef }) {
   const heroScale = useTransform(scrollYProgress, [0, 1], [1, 0.92]);
   const textOpacity = useTransform(scrollYProgress, [0, 0.15], [1, 0]);
 
-  // ── Mouse tracking for Spline 3D follow ──
-  const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
-  const heroContainer = useRef(null);
-
-  const handleMouseMove = useCallback((e) => {
-    if (!heroContainer.current) return;
-    const rect = heroContainer.current.getBoundingClientRect();
-    // Normalize to -1..1 from center
-    const x = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
-    const y = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
-    setMousePos({ x, y });
-  }, []);
-
-  const handleMouseLeave = useCallback(() => {
-    setMousePos({ x: 0, y: 0 });
-  }, []);
-
-  // Transform mouse position into subtle 3D movement
-  const splineTranslateX = mousePos.x * 30; // ±30px
-  const splineTranslateY = mousePos.y * 20; // ±20px
-  const splineRotateY = mousePos.x * 8; // ±8deg
-  const splineRotateX = -mousePos.y * 5; // ±5deg
-
   return (
     <motion.div
-      ref={heroContainer}
       className="relative h-screen flex flex-col items-center justify-center overflow-hidden"
       style={{ y: heroY, opacity: heroOpacity, scale: heroScale }}
-      onMouseMove={handleMouseMove}
-      onMouseLeave={handleMouseLeave}
     >
       {/* Spotlight effect */}
       <Spotlight
@@ -63,7 +35,7 @@ export default function PatientHero({ userName, heroRef }) {
         <div className="absolute top-2/3 left-1/2 w-[18rem] h-[18rem] rounded-full blur-3xl opacity-40 bg-[var(--bg-effect-3)]" />
       </div>
 
-      {/* MEDXI + Welcome — fades out as flying XI takes over */}
+      {/* MEDXI + Welcome fades out as flying XI takes over */}
       <motion.div
         className="relative z-10 flex flex-col items-center"
         style={{ opacity: textOpacity }}
@@ -94,21 +66,6 @@ export default function PatientHero({ userName, heroRef }) {
           Your health dashboard is ready
         </motion.p>
       </motion.div>
-
-      {/* Spline 3D scene — follows cursor position */}
-      <div
-        className="absolute right-[-5%] top-0 w-[65%] h-full hidden lg:block opacity-80"
-        style={{
-          transform: `translate3d(${splineTranslateX}px, ${splineTranslateY}px, 0) rotateY(${splineRotateY}deg) rotateX(${splineRotateX}deg)`,
-          transition: "transform 0.15s ease-out",
-          perspective: "1000px",
-        }}
-      >
-        <SplineScene
-          scene="https://prod.spline.design/kZDDjO5HuC9GJUM2/scene.splinecode"
-          className="w-full h-full"
-        />
-      </div>
 
       {/* Scroll-down indicator */}
       <motion.div

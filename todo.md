@@ -1,136 +1,91 @@
-# MEDXI - Project TODO
+# MEDXI — Project TODO
 
-## ✅ Completed Features
+This document tracks the state of MEDXI (Virtual Health Companion): what has been delivered, what is in progress, and what remains on the backlog. Items are grouped by theme rather than chronology so the overall picture stays easy to scan.
 
-### Backend
+## Project Goals
 
-- [x] Database schemas (User, HealthMetric, Alert, Appointment, Message, AuditLog)
-- [x] JWT authentication with refresh tokens
-- [x] Role-based access control (Patient, Provider, Admin)
-- [x] RESTful API endpoints for all resources
-- [x] Google Gemini 2.0 AI chatbot integration
-- [x] MongoDB integration with Mongoose
-- [x] Demo data seeding script
-- [x] Audit logging middleware
+- Deliver a role-based healthcare platform serving patients, providers, and administrators.
+- Track health metrics over time and surface meaningful trends through an interactive dashboard.
+- Provide secure authentication, protected routes, and role-aware access control.
+- Support core clinical workflows including appointments, alerts, and direct messaging.
+- Integrate wearable data sources and AI-assisted guidance to enrich the patient experience.
 
-### Frontend
+## Completed
 
-- [x] React with Vite setup
-- [x] Tailwind CSS styling
-- [x] Authentication pages (Login, Register)
-- [x] Patient Dashboard with health metrics tracking
-- [x] Provider Dashboard for patient management
-- [x] Admin Dashboard for system management
-- [x] AI Health Assistant chatbot widget
-- [x] Wearable device simulator with real-time data
-- [x] Health metrics visualization with charts
-- [x] Responsive design for mobile/tablet/desktop
+### Foundation
+- [x] Frontend scaffolded with React, Vite, and Tailwind CSS
+- [x] Backend scaffolded with Express and MongoDB (Mongoose)
+- [x] Environment configuration through `.env.example` for both client and server
+- [x] Project start and stop scripts for local development
 
-## 🚧 In Progress
+### Authentication and Accounts
+- [x] Email and password authentication with JWT access and refresh tokens
+- [x] Google OAuth login and signup flow
+- [x] Password-setup flow for users who signed up through OAuth
+- [x] Persisted theme and UI preferences on the user profile
+- [x] Role-based access control across patient, provider, and admin roles
 
-### Features to Complete
+### Patient Experience
+- [x] Patient dashboard with real-time metric cards and status indicators
+- [x] Health metrics CRUD for heart rate, blood pressure, glucose, oxygen saturation, sleep, and steps
+- [x] 7-day trend charts per metric using Recharts
+- [x] Wearable device simulator that streams readings every 30 seconds
+- [x] Google Fit integration with OAuth connection, manual sync, and disconnect
+- [x] AI health assistant backed by Google Gemini 2.0
+- [x] Personalized health insights derived from recent metrics
+- [x] Recipe recommendations for dietary guidance
 
-- [ ] User profile editing functionality
-- [ ] Password reset flow
-- [ ] Email verification system
-- [ ] Appointment booking confirmation emails
-- [ ] Real-time notifications using WebSockets
-- [ ] File upload for profile pictures and documents
+### Provider Experience
+- [x] Multi-tab provider dashboard covering overview, calendar, patients, alerts, and messaging
+- [x] Provider patient list and detailed metric snapshots
+- [x] Appointment management and provider availability views
+- [x] Alert acknowledgement workflow
 
-## 📋 Planned Features
+### Administrator Experience
+- [x] Admin dashboard for user management
+- [x] User listing, update, and deletion endpoints
 
-### High Priority
+### Cross-Cutting Features
+- [x] Direct messaging between users with unread counts and conversation history
+- [x] Alerts system with read state and acknowledgement
+- [x] Gamification layer with points, streaks, and a leaderboard
+- [x] Audit logging of key user and system events
 
-- [ ] Real wearable device integrations (Apple Health, Fitbit API, Samsung Health)
-- [ ] Advanced health insights with ML predictions
-- [ ] Medication reminders and tracking
-- [ ] Lab results upload and tracking
-- [ ] Export health data (PDF reports)
-- [ ] Multi-language support
+## In Progress
 
-### Medium Priority
+- [ ] Tighten metric thresholds and granularity for more accurate insights
+- [ ] Expand Google Fit metric coverage and improve schema mapping
+- [ ] Polish provider workflow transitions between tabs and detail panels
 
-- [ ] Video consultation integration
-- [ ] Health goal setting and tracking
-- [ ] Family account linking
-- [ ] Insurance integration
-- [ ] Prescription management
-- [ ] Telemedicine scheduling
+## Backlog
 
-### Low Priority
+### Clinical and Product
+- [ ] Configurable alert rules per patient and per metric
+- [ ] Care plan authoring and assignment by providers
+- [ ] Medication tracking and reminders
+- [ ] Appointment reminders through email or in-app notification
+- [ ] Export of patient health history as PDF or CSV
 
-- [ ] Dark mode theme
-- [ ] Mobile app (React Native)
-- [ ] Integration with electronic health records (EHR)
-- [ ] Health community forum
-- [ ] Gamification for health goals
-- [ ] Wearable device marketplace
+### Integrations
+- [ ] Additional wearable providers beyond Google Fit
+- [ ] Webhook ingestion for third-party metric sources
+- [ ] Optional SMS notification channel
 
-## 🐛 Known Issues
+### Quality and Operations
+- [ ] Automated test coverage for critical backend controllers
+- [ ] Component and integration tests for dashboard flows
+- [ ] Continuous integration pipeline for lint, test, and build
+- [ ] Production deployment guide and hardening checklist
+- [ ] Accessibility review across patient and provider dashboards
 
-### Critical
+## Housekeeping
 
-- None currently
+- [x] Keep generated files out of version control
+- [x] Keep local environment files out of version control
+- [x] Keep uploads and test artifacts out of version control
 
-### Minor
+## Working Notes
 
-- [ ] Improve error handling for network failures
-- [ ] Add loading states for all async operations
-- [ ] Optimize large dataset rendering in charts
-- [ ] Add input validation feedback in real-time
-
-## 🔧 Technical Improvements
-
-### Performance
-
-- [ ] Implement Redis caching for frequently accessed data
-- [ ] Add database indexing for common queries
-- [ ] Lazy load components for faster initial page load
-- [ ] Optimize images and assets
-
-### Security
-
-- [ ] Add rate limiting to prevent API abuse
-- [ ] Implement CSRF protection
-- [ ] Add API request signing
-- [ ] Security headers configuration
-- [ ] Regular dependency updates and vulnerability scanning
-
-### Testing
-
-- [ ] Unit tests for backend controllers
-- [ ] Integration tests for API endpoints
-- [ ] Frontend component tests with React Testing Library
-- [ ] E2E tests with Playwright or Cypress
-- [ ] API documentation with Swagger/OpenAPI
-
-### DevOps
-
-- [ ] CI/CD pipeline setup (GitHub Actions)
-- [ ] Docker containerization
-- [ ] Production deployment configuration
-- [ ] Environment-based configuration management
-- [ ] Monitoring and logging setup (Sentry, LogRocket)
-- [ ] Automated backup system
-
-## 📚 Documentation
-
-- [x] README with setup instructions
-- [ ] API documentation
-- [ ] Component documentation
-- [ ] Database schema documentation
-- [ ] Deployment guide
-- [ ] Contributing guidelines
-
-## 🎯 Next Sprint Goals
-
-1. Complete user profile editing
-2. Add real-time notifications
-3. Implement email system
-4. Begin Apple Health integration
-5. Add comprehensive error handling
-6. Write initial test suite
-
----
-
-**Last Updated**: February 1, 2026
+- Prefer small, focused commits scoped to a single concern.
+- Treat the README as the source of truth for installation and API surface; update it alongside any change that affects those areas.
+- When introducing a new feature, add its task here first, then move it into **Completed** once shipped.

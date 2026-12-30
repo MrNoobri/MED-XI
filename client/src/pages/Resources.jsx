@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router";
-import { ArrowLeft, BookOpen, Clock, ChevronDown, Sparkles } from "lucide-react";
+import { BookOpen, Clock, ChevronDown, Sparkles } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import DashboardDock from "../components/patient/DashboardDock";
 import { Button } from "@/components/ui/button";
@@ -41,35 +41,25 @@ export default function Resources() {
   };
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="relative min-h-screen bg-transparent">
       <DashboardDock
         activeTab="resources"
         onTabChange={handleSidebarNav}
         role={user?.role || "patient"}
       />
 
-      <div className="flex justify-center">
+      <div className="relative z-10 flex justify-center">
         <div className="w-full max-w-5xl px-4 sm:px-6 lg:px-8 py-8 pb-28">
           {/* Header */}
           <div className="mb-8">
-            <div className="flex items-center justify-between">
-              <div>
-                <h1 className="text-3xl font-bold text-foreground flex items-center gap-3">
-                  <BookOpen className="w-8 h-8 text-primary" />
-                  Health Resources
-                </h1>
-                <p className="text-muted-foreground mt-2">
-                  Evidence-based articles to support your wellness journey
-                </p>
-              </div>
-              <Button
-                variant="outline"
-                onClick={() => navigate(-1)}
-                className="gap-2"
-              >
-                <ArrowLeft className="w-4 h-4" />
-                Back
-              </Button>
+            <div>
+              <h1 className="text-3xl font-bold text-foreground flex items-center gap-3">
+                <BookOpen className="w-8 h-8 text-primary" />
+                Health Resources
+              </h1>
+              <p className="text-muted-foreground mt-2">
+                Evidence-based articles to support your wellness journey
+              </p>
             </div>
           </div>
 
