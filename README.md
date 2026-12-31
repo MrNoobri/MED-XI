@@ -106,8 +106,8 @@ MEDXI ships with a startup script that handles everything for you. It verifies t
 ### 1. Clone the repository
 
 ```bash
-git clone https://github.com/MrNoobri/MEDXI.git
-cd MEDXI
+git clone https://github.com/MrNoobri/MED-XI.git
+cd MED-XI
 ```
 
 ### 2. Start the app
