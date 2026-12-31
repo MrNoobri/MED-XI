@@ -14,9 +14,11 @@ const rateLimit = require("express-rate-limit");
 const mongoSanitize = require("express-mongo-sanitize");
 const { verifyToken } = require("./utils/jwt.util");
 const { getLinkedUserIds } = require("./utils/providerAccess");
+const { useClientIp } = require("./middleware/clientIp.middleware");
 const Message = require("./models/Message.model");
 
 const app = express();
+useClientIp(app);
 const httpServer = http.createServer(app);
 const clientDistPath = path.resolve(__dirname, "../client/dist");
 const clientIndexPath = path.join(clientDistPath, "index.html");
