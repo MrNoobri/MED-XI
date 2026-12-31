@@ -3,9 +3,9 @@ const HealthMetric = require("../models/HealthMetric.model");
 const { buildRecordsContext } = require("../utils/chatRecords.util");
 const { isEmergency } = require("../utils/emergency.util");
 const { getScriptedReply } = require("../utils/scriptedReplies.util");
+const { generateText } = require("../utils/gemini.util");
 
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY;
-const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-3.6-flash";
 // Overuse limits: what one request may send to and get back from Gemini
 const MAX_MESSAGE_LENGTH = 1000;
 const MAX_HISTORY_LENGTH = 2000;
@@ -71,6 +71,7 @@ const buildMetricsContext = async (userId, userGoals = {}) => {
     };
 
     const metrics = {};
+    const oldReadings = [];
 
     // Summable metrics (sum all entries today)
     for (const type of ["steps", "calories", "waterIntake", "sleep", "distance"]) {
@@ -93,6 +94,10 @@ const buildMetricsContext = async (userId, userGoals = {}) => {
       const latest = await HealthMetric.getLatest(userId, type);
       if (latest) {
         metrics[type] = { value: latest.value, unit: latest.unit || "" };
+        // These can be weeks old, so say when they are not from today
+        if (latest.timestamp < startOfDay) {
+          oldReadings.push(`${type} (${latest.timestamp.toDateString()})`);
+        }
       }
     }
 
@@ -137,6 +142,12 @@ const buildMetricsContext = async (userId, userGoals = {}) => {
     }
     if (metrics.temperature) {
       lines.push(`- Temperature: ${metrics.temperature.value} ${metrics.temperature.unit || "°C"}`);
+    }
+
+    if (oldReadings.length > 0) {
+      lines.push(
+        `NOT from today, last recorded on the date shown. Say the date if you mention them: ${oldReadings.join(", ")}`,
+      );
     }
 
     return lines.join("\n");
@@ -188,10 +199,6 @@ const sendChatMessage = async (req, res) => {
 
     try {
       if (!genAI) throw new Error("GEMINI_API_KEY is not set");
-      const model = genAI.getGenerativeModel({
-        model: GEMINI_MODEL,
-        generationConfig: { maxOutputTokens: MAX_OUTPUT_TOKENS },
-      });
 
       // Build conversation context
       let prompt = SYSTEM_PROMPT + "\n\n";
@@ -216,9 +223,7 @@ const sendChatMessage = async (req, res) => {
       prompt += `User: ${message}\nAssistant:`;
 
       // Generate response
-      const result = await model.generateContent(prompt);
-      const response = result.response;
-      const text = response.text();
+      const text = await generateText(genAI, prompt, { maxOutputTokens: MAX_OUTPUT_TOKENS });
       if (!text.trim()) throw new Error("Empty reply from Gemini");
 
       return res.json({

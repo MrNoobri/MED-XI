@@ -23,7 +23,7 @@ What protects the assistant now:
 - Login required, with up to 10 messages a minute and 50 a day per user. Emergency messages are never blocked by these limits.
 - Messages are capped at 1,000 characters and AI replies at 4,096 tokens.
 
-`GEMINI_MODEL` sets the model.
+`GEMINI_MODEL` sets the model. If Google is overloaded or the model's limit is reached, the same question and safety rules go to `GEMINI_FALLBACK_MODEL`.
 
 **Known gaps:** two emergencies in unusual wording are still missed, and stay in the tests as expected failures. The questions and the fix were written together, so this is a comparison, not an accuracy score. Live answers from the new model have not been evaluated yet. This is a student project, not a medical device.
 

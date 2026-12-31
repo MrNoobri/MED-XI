@@ -8,6 +8,7 @@ const {
   isOwnerOrLinkedProvider,
   getLinkedUserIds,
 } = require("../utils/providerAccess");
+const { generateText } = require("../utils/gemini.util");
 
 /**
  * Health metric thresholds for alert generation
@@ -619,14 +620,9 @@ const generateAIInsights = async (req, res) => {
     // Try Gemini
     if (insightsGenAI) {
       try {
-        const model = insightsGenAI.getGenerativeModel({
-          model: process.env.GEMINI_MODEL || "gemini-3.6-flash",
-        });
-
         const prompt = `${INSIGHTS_PROMPT}\n\nData:\n${JSON.stringify(dataSummary)}`;
 
-        const result = await model.generateContent(prompt);
-        const text = result.response.text().trim();
+        const text = (await generateText(insightsGenAI, prompt)).trim();
 
         // Parse the JSON array from the response
         let insights;
