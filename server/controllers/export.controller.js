@@ -3,14 +3,17 @@ const HealthMetric = require("../models/HealthMetric.model");
 const Medication = require("../models/Medication.model");
 const Alert = require("../models/Alert.model");
 const User = require("../models/User.model");
+const { isOwnerOrLinkedProvider } = require("../utils/providerAccess");
 
 /**
  * Resolve the userId to export: patients can only export their own data,
- * providers can export any of their patients.
+ * providers can export any of their patients. Returns null if not allowed.
  */
-const resolveUserId = (req) => {
+const resolveUserId = async (req) => {
   if (req.user.role === "patient") return req.user._id;
-  return req.query.userId || req.user._id;
+  const userId = req.query.userId || req.user._id;
+  if (req.user.role === "admin") return userId;
+  return (await isOwnerOrLinkedProvider(req.user, userId)) ? userId : null;
 };
 
 /**
@@ -43,7 +46,8 @@ const formatValue = (metric) => {
  */
 const exportCSV = async (req, res) => {
   try {
-    const userId = resolveUserId(req);
+    const userId = await resolveUserId(req);
+    if (!userId) return res.status(403).json({ message: "Access denied" });
     const { startDate, endDate } = buildDateRange(req.query);
 
     const metrics = await HealthMetric.find({
@@ -102,7 +106,8 @@ const exportCSV = async (req, res) => {
  */
 const exportPDF = async (req, res) => {
   try {
-    const userId = resolveUserId(req);
+    const userId = await resolveUserId(req);
+    if (!userId) return res.status(403).json({ message: "Access denied" });
     const { startDate, endDate } = buildDateRange(req.query);
 
     const [user, metrics, meds, alerts] = await Promise.all([

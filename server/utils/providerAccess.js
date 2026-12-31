@@ -28,4 +28,32 @@ const filterAllowedPatients = async (providerId, patientIds) => {
   return patientIds.filter((id) => allowed.has(id.toString()));
 };
 
-module.exports = { providerHasPatient, filterAllowedPatients };
+/**
+ * True for the patient themselves and for a provider linked to them.
+ * Admins are not covered here: each caller decides whether admins are allowed.
+ */
+const isOwnerOrLinkedProvider = async (user, patientId) => {
+  if (user._id.toString() === patientId.toString()) return true;
+  return user.role === "provider" && providerHasPatient(user._id, patientId);
+};
+
+/**
+ * Ids of the people a user shares a non-cancelled appointment with:
+ * a patient's providers, or a provider's patients.
+ */
+const getLinkedUserIds = async (userId, role) => {
+  const [mine, theirs] =
+    role === "provider" ? ["providerId", "patientId"] : ["patientId", "providerId"];
+  const ids = await Appointment.distinct(theirs, {
+    [mine]: new mongoose.Types.ObjectId(userId),
+    status: { $ne: "cancelled" },
+  });
+  return ids.map((id) => id.toString());
+};
+
+module.exports = {
+  providerHasPatient,
+  filterAllowedPatients,
+  isOwnerOrLinkedProvider,
+  getLinkedUserIds,
+};

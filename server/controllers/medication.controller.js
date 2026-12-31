@@ -1,7 +1,7 @@
 const Medication = require("../models/Medication.model");
 const Alert = require("../models/Alert.model");
 const { awardXP } = require("./gamification.controller");
-const { providerHasPatient } = require("../utils/providerAccess");
+const { providerHasPatient, isOwnerOrLinkedProvider } = require("../utils/providerAccess");
 
 const createMedication = async (req, res) => {
   try {
@@ -11,8 +11,13 @@ const createMedication = async (req, res) => {
       return res.status(400).json({ message: "Name, dosage, and frequency are required" });
     }
 
+    const ownerId = req.user.role === "provider" && userId ? userId : req.user._id;
+    if (!(await isOwnerOrLinkedProvider(req.user, ownerId))) {
+      return res.status(403).json({ message: "Access denied" });
+    }
+
     const medData = {
-      userId: req.user.role === "provider" && userId ? userId : req.user._id,
+      userId: ownerId,
       name,
       dosage,
       frequency,
@@ -63,7 +68,7 @@ const updateMedication = async (req, res) => {
     if (!medication) {
       return res.status(404).json({ message: "Medication not found" });
     }
-    if (medication.userId.toString() !== req.user._id.toString() && req.user.role !== "provider") {
+    if (!(await isOwnerOrLinkedProvider(req.user, medication.userId))) {
       return res.status(403).json({ message: "Not authorized" });
     }
 
@@ -86,7 +91,7 @@ const deleteMedication = async (req, res) => {
     if (!medication) {
       return res.status(404).json({ message: "Medication not found" });
     }
-    if (medication.userId.toString() !== req.user._id.toString() && req.user.role !== "provider") {
+    if (!(await isOwnerOrLinkedProvider(req.user, medication.userId))) {
       return res.status(403).json({ message: "Not authorized" });
     }
 
@@ -105,7 +110,7 @@ const hardDeleteMedication = async (req, res) => {
     if (!medication) {
       return res.status(404).json({ message: "Medication not found" });
     }
-    if (medication.userId.toString() !== req.user._id.toString() && req.user.role !== "provider") {
+    if (!(await isOwnerOrLinkedProvider(req.user, medication.userId))) {
       return res.status(403).json({ message: "Not authorized" });
     }
 
