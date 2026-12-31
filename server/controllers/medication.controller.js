@@ -35,6 +35,9 @@ const getMedications = async (req, res) => {
   try {
     const userId = req.params.userId || req.user._id;
 
+    if (req.user.role === "patient" && userId.toString() !== req.user._id.toString()) {
+      return res.status(403).json({ message: "Access denied" });
+    }
     if (req.user.role === "provider" && userId.toString() !== req.user._id.toString()) {
       const allowed = await providerHasPatient(req.user._id, userId);
       if (!allowed) return res.status(403).json({ message: "Access denied" });
@@ -175,6 +178,9 @@ const getAdherenceStats = async (req, res) => {
   try {
     const userId = req.params.userId || req.user._id;
 
+    if (req.user.role === "patient" && userId.toString() !== req.user._id.toString()) {
+      return res.status(403).json({ message: "Access denied" });
+    }
     if (req.user.role === "provider" && userId.toString() !== req.user._id.toString()) {
       const allowed = await providerHasPatient(req.user._id, userId);
       if (!allowed) return res.status(403).json({ message: "Access denied" });
