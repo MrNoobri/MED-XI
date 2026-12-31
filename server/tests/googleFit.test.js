@@ -69,6 +69,21 @@ test("one refused reading does not stop the others", async () => {
   expect(saved.steps).toMatchObject({ value: 500, timestamp: new Date(+BUCKET) });
 });
 
+test("a reading that fails halfway keeps its old rows, and other sources are never matched", async () => {
+  mockAggregate.mockImplementation(async ({ requestBody }) => {
+    const type = requestBody.aggregateBy[0].dataTypeName;
+    if (type.includes("step")) return { data: { bucket: [...reply([{ intVal: 1 }]).data.bucket, ...reply([{ intVal: 2 }]).data.bucket] } };
+    return type.includes("weight") ? reply([{ fpVal: 70 }]) : empty;
+  });
+  let stepWrites = 0;
+  HealthMetric.findOneAndUpdate.mockImplementation(async (key) => {
+    expect(key.source).toBe("google_fit");
+    if (key.metricType === "steps" && ++stepWrites === 2) throw new Error("write failed");
+  });
+  expect((await sync()).body.data.failed).toEqual(["steps"]);
+  expect(HealthMetric.deleteMany.mock.calls.map(([q]) => q.metricType)).toEqual(["weight"]);
+});
+
 test("everything refused is a failure, not a sync", async () => {
   mockAggregate.mockRejectedValue(new Error("API disabled"));
   expect((await sync()).status).toBe(500);

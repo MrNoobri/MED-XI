@@ -315,6 +315,7 @@ async function syncGoogleFitData(userId) {
                   {
                     userId: userId,
                     metricType: "steps",
+                    source: "google_fit",
                     timestamp: savedAt("steps", bucket),
                   },
                   {
@@ -361,6 +362,7 @@ async function syncGoogleFitData(userId) {
                   {
                     userId: userId,
                     metricType: "heartRate",
+                    source: "google_fit",
                     timestamp: savedAt("heartRate", bucket),
                   },
                   {
@@ -407,6 +409,7 @@ async function syncGoogleFitData(userId) {
                   {
                     userId: userId,
                     metricType: "calories",
+                    source: "google_fit",
                     timestamp: savedAt("calories", bucket),
                   },
                   {
@@ -453,6 +456,7 @@ async function syncGoogleFitData(userId) {
                   {
                     userId: userId,
                     metricType: "distance",
+                    source: "google_fit",
                     timestamp: savedAt("distance", bucket),
                   },
                   {
@@ -499,6 +503,7 @@ async function syncGoogleFitData(userId) {
                   {
                     userId: userId,
                     metricType: "weight",
+                    source: "google_fit",
                     timestamp: savedAt("weight", bucket),
                   },
                   {
@@ -547,6 +552,7 @@ async function syncGoogleFitData(userId) {
                   {
                     userId: userId,
                     metricType: "bloodPressure",
+                    source: "google_fit",
                     timestamp: savedAt("bloodPressure", bucket),
                   },
                   {
@@ -597,6 +603,7 @@ async function syncGoogleFitData(userId) {
                   {
                     userId: userId,
                     metricType: "bloodGlucose",
+                    source: "google_fit",
                     timestamp: savedAt("bloodGlucose", bucket),
                   },
                   {
@@ -643,6 +650,7 @@ async function syncGoogleFitData(userId) {
                   {
                     userId: userId,
                     metricType: "oxygenSaturation",
+                    source: "google_fit",
                     timestamp: savedAt("oxygenSaturation", bucket),
                   },
                   {
@@ -702,6 +710,7 @@ async function syncGoogleFitData(userId) {
                 {
                   userId: userId,
                   metricType: "sleep",
+                  source: "google_fit",
                   timestamp: savedAt("sleep", bucket),
                 },
                 {
@@ -727,6 +736,7 @@ async function syncGoogleFitData(userId) {
 
     // Clear copies left by earlier syncs, only for readings Google just sent again
     for (const [metricType, times] of Object.entries(savedTimes)) {
+      if (failed.includes(metricType)) continue; // only partly saved, so keep the old rows
       await HealthMetric.deleteMany({
         userId,
         metricType,
