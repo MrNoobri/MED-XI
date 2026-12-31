@@ -12,14 +12,16 @@ import {
   Activity,
   Calendar,
   Clock,
+  FlaskConical,
+  GraduationCap,
   Heart,
   Menu,
   MessageCircle,
   Shield,
+  Stethoscope,
   X,
 } from "lucide-react";
 import { Link } from "react-router";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { SplineScene, preloadSplineScene } from "@/components/ui/splite";
@@ -38,68 +40,62 @@ const ScrollReveal = ({ children, className, delay = 0 }) => (
 );
 
 const stats = [
-  { label: "Patients Monitored", value: 10000, suffix: "+", countUp: true },
-  { label: "Healthcare Providers", value: 500, suffix: "+", countUp: true },
-  { label: "Uptime Reliability", value: "99.9%", countUp: false },
-  { label: "Support Available", value: "24/7", countUp: false },
+  { label: "Health Readings", value: 9, countUp: true },
+  { label: "Account Types", value: 3, countUp: true },
+  { label: "Colour Themes", value: 4, countUp: true },
+  { label: "AI Questions a Day", value: 50, countUp: true },
 ];
 
 const features = [
   {
     icon: Calendar,
     title: "Smart Scheduling",
-    description: "AI-powered appointment booking that works around your life",
+    description: "Pick a doctor and a free time, and see it on your calendar",
   },
   {
     icon: MessageCircle,
-    title: "Secure Messaging",
+    title: "Messaging",
     description:
-      "HIPAA-compliant communication between patients and providers",
+      "Live chat between patients and their doctors",
   },
   {
     icon: Activity,
     title: "Health Monitoring",
-    description: "Real-time vitals tracking with intelligent alerts",
+    description: "Vitals tracking with alerts when a reading looks unusual",
   },
   {
     icon: Shield,
-    title: "Data Security",
-    description: "Enterprise-grade encryption for all your health records",
+    title: "Private Records",
+    description: "Only you, your doctors and the site's admins can open your records",
   },
   {
     icon: Clock,
-    title: "24/7 Availability",
+    title: "Works in Your Browser",
     description: "Access your health dashboard anytime, anywhere",
   },
   {
     icon: Heart,
     title: "Personalized Care",
     description:
-      "Tailored health insights powered by advanced analytics",
+      "AI insights based on your own recent readings",
   },
 ];
 
-const testimonials = [
+const aboutCards = [
   {
-    name: "Dr. Sarah Chen",
-    role: "Cardiologist",
-    initials: "SC",
-    quote:
-      "MEDXI has transformed how I monitor my patients' cardiac health. The real-time alerts have genuinely saved lives.",
+    icon: GraduationCap,
+    title: "A university team project",
+    text: "MEDXI was built by students as a university project. It isn't a hospital, clinic or company.",
   },
   {
-    name: "James Wilson",
-    role: "Patient",
-    initials: "JW",
-    quote:
-      "Managing my diabetes has never been easier. I can track everything and communicate with my doctor instantly.",
+    icon: FlaskConical,
+    title: "A demo, so use made-up details",
+    text: "Please don't enter real health information. Questions to the AI assistant are sent to Google's Gemini.",
   },
   {
-    name: "Dr. Emily Rodriguez",
-    role: "General Practitioner",
-    initials: "ER",
-    quote:
-      "The scheduling system alone has saved our clinic hours every week. The whole platform just works.",
+    icon: Stethoscope,
+    title: "Not medical advice",
+    text: "The AI can be wrong. Ask a doctor about your health, and call your local emergency number in an emergency.",
   },
 ];
 
@@ -114,7 +110,7 @@ const footerColumns = [
   },
   {
     title: "Legal",
-    links: ["Privacy Policy", "Terms of Service", "HIPAA Compliance"],
+    links: ["Privacy Policy", "Terms of Service"],
   },
 ];
 
@@ -233,8 +229,8 @@ export default function LandingPage() {
 
   const navLinks = [
     { label: "Features", href: "#features" },
-    { label: "Testimonials", href: "#testimonials" },
-    { label: "About", href: "#cta" },
+    { label: "About", href: "#about" },
+    { label: "Demo", href: "#cta" },
   ];
 
   const handleNavClick = useCallback((e, href) => {
@@ -410,7 +406,7 @@ export default function LandingPage() {
             >
               <div className="rounded-[2rem] border border-border/60 bg-background/60 p-8 shadow-xl shadow-primary/5 backdrop-blur-xl sm:p-10">
                 <div className="inline-flex rounded-full border border-primary/30 bg-primary/5 px-4 py-1.5 text-xs font-medium tracking-wide text-primary">
-                  Virtual Care Platform
+                  University Project Demo
                 </div>
                 <h1 className="mt-6 text-5xl font-black leading-[1.1] tracking-tight text-foreground lg:text-7xl">
                   Your Health, <span className="text-primary">Reimagined</span>
@@ -523,39 +519,28 @@ export default function LandingPage() {
         </ScrollReveal>
 
         <ScrollReveal>
-          <section id="testimonials" className="bg-muted/20 px-6 py-24">
+          <section id="about" className="bg-muted/20 px-6 py-24">
             <div className="mx-auto max-w-6xl">
               <div className="mx-auto max-w-3xl text-center">
                 <h2 className="text-4xl font-bold text-foreground">
-                  Trusted by Healthcare Professionals
+                  About This Project
                 </h2>
               </div>
 
               <div className="mt-16 grid grid-cols-1 gap-6 md:grid-cols-3">
-                {testimonials.map((testimonial, index) => (
-                  <ScrollReveal key={testimonial.name} delay={index * 0.1}>
+                {aboutCards.map(({ icon: Icon, title, text }, index) => (
+                  <ScrollReveal key={title} delay={index * 0.1}>
                     <Card className="h-full border border-border/60 bg-card/90">
-                      <CardContent className="flex h-full flex-col gap-6 p-6">
-                        <p className="text-muted-foreground italic">
-                          "{testimonial.quote}"
-                        </p>
-
-                        <div className="mt-auto flex items-center gap-4">
-                          <Avatar className="border border-border/60">
-                            <AvatarFallback className="bg-primary/10 text-sm font-semibold text-primary">
-                              {testimonial.initials}
-                            </AvatarFallback>
-                          </Avatar>
-
-                          <div>
-                            <p className="text-sm font-semibold text-foreground">
-                              {testimonial.name}
-                            </p>
-                            <p className="text-xs text-muted-foreground">
-                              {testimonial.role}
-                            </p>
-                          </div>
+                      <CardContent className="p-6">
+                        <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10">
+                          <Icon className="h-6 w-6 text-primary" />
                         </div>
+                        <h3 className="mt-4 text-lg font-semibold text-foreground">
+                          {title}
+                        </h3>
+                        <p className="mt-2 text-sm text-muted-foreground">
+                          {text}
+                        </p>
                       </CardContent>
                     </Card>
                   </ScrollReveal>
@@ -575,10 +560,10 @@ export default function LandingPage() {
           >
             <div className="rounded-2xl border border-primary/20 bg-gradient-to-r from-primary/10 via-primary/5 to-primary/10 p-12 text-center">
               <h2 className="text-3xl font-bold text-foreground">
-                Ready to Transform Your Healthcare?
+                Try the Demo
               </h2>
               <p className="mt-4 text-muted-foreground">
-                Join thousands of patients and providers already using MEDXI
+                Sign up with made-up details and look around
               </p>
 
               <motion.div

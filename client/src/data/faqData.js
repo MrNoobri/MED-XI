@@ -90,7 +90,7 @@ export const faqItems = [
     category: "Account",
     question: "Is my health data private and secure?",
     answer:
-      "Yes. All data is stored securely and is only accessible to you and the healthcare providers you have appointments with. Passwords are hashed and never stored in plain text. All API communication is encrypted via HTTPS. Health data is never shared with third parties.",
+      "Your data can be opened by you, the doctors you have appointments with, and the site's admins. Passwords are hashed and never stored in plain text, and the connection uses HTTPS. The AI assistant and health insights send your question and recent health details to Google's Gemini to write a reply. MEDXI is a demo, so please use made-up details.",
   },
 ];
 
