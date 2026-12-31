@@ -13,6 +13,8 @@ const helmet = require("helmet");
 const rateLimit = require("express-rate-limit");
 const mongoSanitize = require("express-mongo-sanitize");
 const { verifyToken } = require("./utils/jwt.util");
+const { getLinkedUserIds } = require("./utils/providerAccess");
+const Message = require("./models/Message.model");
 
 const app = express();
 const httpServer = http.createServer(app);
@@ -72,18 +74,30 @@ io.use((socket, next) => {
 // Track online users: userId -> Set of socketIds
 const onlineUsers = new Map();
 
+// Tell only the people this user has appointments with, not every user
+const announcePresence = async (event, userId, role) => {
+  try {
+    const ids = await getLinkedUserIds(userId, role);
+    if (ids.length) io.to(ids.map((id) => `user:${id}`)).emit(event, userId);
+  } catch (err) {
+    console.error("Failed to announce presence:", err.message);
+  }
+};
+
 io.on("connection", (socket) => {
   const userId = socket.userId;
 
   // Track online status
   if (!onlineUsers.has(userId)) onlineUsers.set(userId, new Set());
   onlineUsers.get(userId).add(socket.id);
-  io.emit("user-online", userId);
+  announcePresence("user-online", userId, socket.userRole);
 
   // Join personal room for direct messages
   socket.join(`user:${userId}`);
 
   socket.on("join-conversation", (conversationId) => {
+    // Conversation ids are the two user ids joined by "_"
+    if (typeof conversationId !== "string" || !conversationId.split("_").includes(userId)) return;
     socket.join(`conversation:${conversationId}`);
   });
 
@@ -91,28 +105,17 @@ io.on("connection", (socket) => {
     socket.leave(`conversation:${conversationId}`);
   });
 
-  socket.on("typing", ({ conversationId, recipientId }) => {
-    socket.to(`conversation:${conversationId}`).emit("typing", {
-      userId,
-      conversationId,
+  // Only pass typing events on inside the sender's own conversation
+  for (const event of ["typing", "stop-typing"]) {
+    socket.on(event, (data) => {
+      const { conversationId, recipientId } = data || {};
+      if (!recipientId || conversationId !== Message.createConversationId(userId, recipientId)) return;
+      // Also send to recipient's personal room in case they haven't joined conversation
+      socket
+        .to([`conversation:${conversationId}`, `user:${recipientId}`])
+        .emit(event, { userId, conversationId });
     });
-    // Also send to recipient's personal room in case they haven't joined conversation
-    socket.to(`user:${recipientId}`).emit("typing", {
-      userId,
-      conversationId,
-    });
-  });
-
-  socket.on("stop-typing", ({ conversationId, recipientId }) => {
-    socket.to(`conversation:${conversationId}`).emit("stop-typing", {
-      userId,
-      conversationId,
-    });
-    socket.to(`user:${recipientId}`).emit("stop-typing", {
-      userId,
-      conversationId,
-    });
-  });
+  }
 
   socket.on("disconnect", () => {
     const sockets = onlineUsers.get(userId);
@@ -120,7 +123,7 @@ io.on("connection", (socket) => {
       sockets.delete(socket.id);
       if (sockets.size === 0) {
         onlineUsers.delete(userId);
-        io.emit("user-offline", userId);
+        announcePresence("user-offline", userId, socket.userRole);
       }
     }
   });

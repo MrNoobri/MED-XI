@@ -1,5 +1,5 @@
 const Alert = require("../models/Alert.model");
-const { providerHasPatient, filterAllowedPatients } = require("../utils/providerAccess");
+const { providerHasPatient, filterAllowedPatients, isOwnerOrLinkedProvider } = require("../utils/providerAccess");
 
 /**
  * Get user alerts
@@ -108,10 +108,7 @@ const markAsRead = async (req, res) => {
     }
 
     // Authorization check
-    if (
-      alert.userId.toString() !== req.user._id.toString() &&
-      req.user.role !== "provider"
-    ) {
+    if (!(await isOwnerOrLinkedProvider(req.user, alert.userId))) {
       return res.status(403).json({
         success: false,
         message: "Access denied",
@@ -149,7 +146,7 @@ const acknowledgeAlert = async (req, res) => {
       });
     }
 
-    // Providers/admins can acknowledge any alert; patients can acknowledge their own
+    // Admins can acknowledge any alert; providers their patients' alerts; patients their own
     if (req.user.role === "patient") {
       if (alert.userId.toString() !== req.user._id.toString()) {
         return res.status(403).json({
@@ -162,6 +159,10 @@ const acknowledgeAlert = async (req, res) => {
         success: false,
         message: "Only healthcare providers can acknowledge alerts",
       });
+    }
+
+    if (req.user.role === "provider" && !(await isOwnerOrLinkedProvider(req.user, alert.userId))) {
+      return res.status(403).json({ success: false, message: "Access denied" });
     }
 
     alert.isAcknowledged = true;

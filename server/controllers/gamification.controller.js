@@ -527,7 +527,7 @@ const getLeaderboard = async (req, res) => {
 
     const data = leaderboard.map((entry, index) => ({
       rank: index + 1,
-      userId: entry.userId?._id,
+      isMe: entry.userId?._id.toString() === req.user._id.toString(),
       name: entry.userId
         ? `${entry.userId.profile?.firstName || "User"} ${(entry.userId.profile?.lastName || "")[0] || ""}.`
         : "Unknown",

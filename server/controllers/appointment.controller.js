@@ -1,6 +1,7 @@
 const mongoose = require("mongoose");
 const Appointment = require("../models/Appointment.model");
 const User = require("../models/User.model");
+const { providerHasPatient } = require("../utils/providerAccess");
 const { createAuditLog } = require("../middleware/audit.middleware");
 
 /**
@@ -12,6 +13,12 @@ const createAppointment = async (req, res) => {
 
     const patientId =
       req.user.role === "patient" ? req.user._id : req.body.patientId;
+
+    // A booking gives access to the patient's records, so a provider can only
+    // book for someone who is already their patient
+    if (req.user.role === "provider" && !(await providerHasPatient(req.user._id, patientId))) {
+      return res.status(403).json({ success: false, message: "Access denied" });
+    }
 
     // Validate provider exists
     const provider = await User.findOne({
@@ -203,6 +210,14 @@ const updateAppointment = async (req, res) => {
     }
 
     const { status, providerNotes, diagnosis, prescription } = req.body;
+
+    // Reopening a cancelled visit would give back access to the patient's records
+    if (req.user.role !== "admin" && appointment.status === "cancelled" && status && status !== "cancelled") {
+      return res.status(400).json({
+        success: false,
+        message: "A cancelled appointment cannot be reopened. Please book a new one.",
+      });
+    }
 
     if (status) appointment.status = status;
     if (providerNotes) appointment.providerNotes = providerNotes;

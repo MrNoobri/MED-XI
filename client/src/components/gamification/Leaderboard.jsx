@@ -2,7 +2,6 @@ import React from "react";
 import { motion } from "framer-motion";
 import { Trophy, Medal } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
-import { useAuth } from "../../context/AuthContext";
 import { gamificationAPI } from "../../api";
 
 const RANK_STYLES = {
@@ -12,8 +11,6 @@ const RANK_STYLES = {
 };
 
 export default function Leaderboard() {
-  const { user } = useAuth();
-
   const { data, isLoading } = useQuery({
     queryKey: ["gamification-leaderboard"],
     queryFn: () => gamificationAPI.getLeaderboard().then((r) => r.data.data),
@@ -46,7 +43,7 @@ export default function Leaderboard() {
 
       <div className="space-y-2">
         {(data || []).map((entry) => {
-          const isMe = entry.userId === user?._id;
+          const isMe = entry.isMe;
           const rankStyle = RANK_STYLES[entry.rank] || "";
 
           return (

@@ -3,7 +3,11 @@ const Alert = require("../models/Alert.model");
 const mongoose = require("mongoose");
 const { createAuditLog } = require("../middleware/audit.middleware");
 const { awardXP } = require("./gamification.controller");
-const { providerHasPatient } = require("../utils/providerAccess");
+const {
+  providerHasPatient,
+  isOwnerOrLinkedProvider,
+  getLinkedUserIds,
+} = require("../utils/providerAccess");
 
 /**
  * Health metric thresholds for alert generation
@@ -82,7 +86,10 @@ const checkAlertThreshold = async (metric, req) => {
       try {
         const io = req.app.get("io");
         if (io) {
-          io.emit("critical-alert", {
+          // Only the patient and their own providers may see this
+          const providerIds = await getLinkedUserIds(metric.userId, "patient");
+          const rooms = [metric.userId, ...providerIds].map((id) => `user:${id}`);
+          io.to(rooms).emit("critical-alert", {
             alertId: alert._id,
             userId: metric.userId,
             severity,
@@ -112,6 +119,10 @@ const createMetric = async (req, res) => {
       req.user.role === "patient"
         ? req.user._id
         : req.body.userId || req.user._id;
+
+    if (req.user.role !== "admin" && !(await isOwnerOrLinkedProvider(req.user, userId))) {
+      return res.status(403).json({ success: false, message: "Access denied" });
+    }
 
     const metric = await HealthMetric.create({
       userId,
@@ -274,6 +285,10 @@ const getMetricStats = async (req, res) => {
     const userId = req.params.userId || req.user._id;
     const { metricType, period = "7d" } = req.query;
 
+    if (req.user.role !== "admin" && !(await isOwnerOrLinkedProvider(req.user, userId))) {
+      return res.status(403).json({ success: false, message: "Access denied" });
+    }
+
     if (!metricType) {
       return res.status(400).json({
         success: false,
@@ -344,8 +359,8 @@ const deleteMetric = async (req, res) => {
 
     // Authorization check
     if (
-      req.user.role === "patient" &&
-      metric.userId.toString() !== req.user._id.toString()
+      req.user.role !== "admin" &&
+      !(await isOwnerOrLinkedProvider(req.user, metric.userId))
     ) {
       return res.status(403).json({
         success: false,
@@ -380,8 +395,8 @@ const getDailyTotals = async (req, res) => {
 
     // Authorization check
     if (
-      req.user.role === "patient" &&
-      userId.toString() !== req.user._id.toString()
+      req.user.role !== "admin" &&
+      !(await isOwnerOrLinkedProvider(req.user, userId))
     ) {
       return res.status(403).json({
         success: false,
