@@ -1,5 +1,6 @@
 const { GoogleGenerativeAI } = require("@google/generative-ai");
 const HealthMetric = require("../models/HealthMetric.model");
+const { buildRecordsContext } = require("../utils/chatRecords.util");
 const { isEmergency } = require("../utils/emergency.util");
 const { getScriptedReply } = require("../utils/scriptedReplies.util");
 
@@ -43,7 +44,14 @@ RESPONSE FORMAT:
 - Use bullet points (- item) or numbered lists for multi-step advice
 - Use ## for section headings when the response has distinct sections
 - Keep responses concise — avoid unnecessary filler text
-- When the user has health data available, always reference their actual numbers in your response`;
+- When the user has health data available, always reference their actual numbers in your response
+
+USING THEIR MEDICATIONS AND APPOINTMENTS:
+- Use these records only when they are relevant to the question
+- You may tell the user what is recorded, such as a dose, a time or their next appointment
+- Never tell them to start, stop, skip, double or change a medicine or dose. Send those questions to their doctor or pharmacist
+- Never say that medicines are safe to take together. Suggest asking a pharmacist
+- The records can be incomplete, so do not treat them as everything the user takes`;
 
 /**
  * Fetch today's health metrics for a user and build a context string for the AI.
@@ -143,7 +151,7 @@ const buildMetricsContext = async (userId, userGoals = {}) => {
  */
 const sendChatMessage = async (req, res) => {
   try {
-    const { message, conversationHistory } = req.body || {};
+    const { message, conversationHistory, timeZone } = req.body || {};
 
     if (typeof message !== "string" || !message.trim()) {
       return res.status(400).json({
@@ -173,7 +181,10 @@ const sendChatMessage = async (req, res) => {
 
     // Fetch user's health metrics for personalized context
     const userGoals = req.user?.patientInfo?.goals || {};
-    const metricsContext = await buildMetricsContext(req.user._id, userGoals);
+    const [metricsContext, recordsContext] = await Promise.all([
+      buildMetricsContext(req.user._id, userGoals),
+      req.user.role === "patient" ? buildRecordsContext(req.user, timeZone) : null,
+    ]);
 
     try {
       if (!genAI) throw new Error("GEMINI_API_KEY is not set");
@@ -188,6 +199,10 @@ const sendChatMessage = async (req, res) => {
       // Inject user's health metrics if available
       if (metricsContext) {
         prompt += metricsContext + "\n\n";
+      }
+
+      if (recordsContext) {
+        prompt += recordsContext + "\n\n";
       }
 
       if (Array.isArray(conversationHistory) && conversationHistory.length > 0) {
