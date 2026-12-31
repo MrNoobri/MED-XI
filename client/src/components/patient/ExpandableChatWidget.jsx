@@ -131,6 +131,7 @@ const ExpandableChatWidget = () => {
       const response = await chatbotAPI.sendMessage({
         message: text,
         conversationHistory: history,
+        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
       });
       const reply =
         response.data?.data?.reply ||
