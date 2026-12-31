@@ -133,8 +133,7 @@ cd server
 npm run seed-demo
 ```
 
-This creates three demo accounts, each preloaded with 30 days of health data:
-
+This creates demo patient, provider and admin accounts, each preloaded with 30 days of health data. Set your own password in `server/seed-demo-data.js` before you run it.
 
 ### Google Cloud setup
 
