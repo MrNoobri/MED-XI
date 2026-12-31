@@ -29,6 +29,8 @@ const SCOPES = [
   "https://www.googleapis.com/auth/fitness.oxygen_saturation.read",
   "https://www.googleapis.com/auth/fitness.body.read",
   "https://www.googleapis.com/auth/fitness.sleep.read",
+  // Google only lets apps read distance with the location permission
+  "https://www.googleapis.com/auth/fitness.location.read",
 ];
 
 /**
@@ -108,7 +110,9 @@ const handleCallback = async (req, res) => {
     await user.save();
 
     // Initial sync
-    await syncGoogleFitData(userId);
+    await syncGoogleFitData(userId).catch((error) =>
+      console.error("First Google Fit sync failed:", error.message),
+    );
 
     res.redirect(`${process.env.CLIENT_URL}/dashboard?googlefit=connected`);
   } catch (error) {
@@ -175,13 +179,26 @@ const getStatus = async (req, res) => {
 const syncData = async (req, res) => {
   try {
     const userId = req.user._id;
-    await syncGoogleFitData(userId);
+    const { metricsProcessed, failed } = await syncGoogleFitData(userId);
+    const total = Object.values(metricsProcessed).reduce((sum, n) => sum + n, 0);
 
     res.json({
       success: true,
-      message: "Google Fit data synced successfully",
+      message:
+        total > 0
+          ? "Google Fit data synced successfully"
+          : "Google Fit is connected, but it has no readings from the last 7 days.",
+      data: { total, metricsProcessed, failed },
     });
   } catch (error) {
+    // 409, not 401: the MEDXI login itself is fine
+    if (isExpiredGrant(error)) {
+      return res.status(409).json({
+        success: false,
+        needsReconnect: true,
+        message: "Your Google Fit connection has expired. Please connect it again.",
+      });
+    }
     console.error("Error syncing Google Fit data:", error);
     res.status(500).json({
       success: false,
@@ -190,15 +207,23 @@ const syncData = async (req, res) => {
   }
 };
 
+// Google no longer accepts the saved login: it expired or access was removed
+const isExpiredGrant = (error) =>
+  error?.message?.includes("invalid_grant") ||
+  error?.response?.data?.error === "invalid_grant";
+
 /**
  * Helper function: Sync Google Fit data to database
  */
 async function syncGoogleFitData(userId) {
+  let usedRefreshToken;
   try {
     const user = await User.findById(userId);
     if (!user || !user.googleFitConnected || !user.googleFitTokens) {
       throw new Error("Google Fit not connected");
     }
+
+    usedRefreshToken = user.googleFitTokens.refreshToken;
 
     // Set up OAuth client with user's tokens
     const userOAuth2Client = new google.auth.OAuth2(
@@ -217,7 +242,11 @@ async function syncGoogleFitData(userId) {
 
     // Time range: last 7 days
     const endTime = Date.now();
-    const startTime = endTime - 7 * 24 * 60 * 60 * 1000;
+    // Start at midnight so the hourly and daily buckets line up on every sync.
+    // Counting back from "now" shifted them, and each sync saved new copies.
+    const startOfRange = new Date(endTime - 7 * 24 * 60 * 60 * 1000);
+    startOfRange.setHours(0, 0, 0, 0);
+    const startTime = startOfRange.getTime();
 
     const metricsProcessed = {
       steps: 0,
@@ -229,6 +258,20 @@ async function syncGoogleFitData(userId) {
       bloodPressure: 0,
       bloodGlucose: 0,
       oxygenSaturation: 0,
+    };
+
+    // When each reading was saved, so old copies can be cleared at the end
+    const savedTimes = {};
+    const savedAt = (metricType, bucket) => {
+      const time = new Date(parseInt(bucket.startTimeMillis));
+      (savedTimes[metricType] ||= []).push(time);
+      return time;
+    };
+
+    const failed = [];
+    const noteFailure = (metricType, error) => {
+      if (isExpiredGrant(error)) throw error; // nothing else can be read either
+      failed.push(metricType);
     };
 
     // Data source IDs for different metrics
@@ -272,9 +315,7 @@ async function syncGoogleFitData(userId) {
                   {
                     userId: userId,
                     metricType: "steps",
-                    timestamp: new Date(
-                      parseInt(point.startTimeNanos) / 1000000,
-                    ),
+                    timestamp: savedAt("steps", bucket),
                   },
                   {
                     value: steps,
@@ -291,6 +332,7 @@ async function syncGoogleFitData(userId) {
       }
     } catch (error) {
       console.log("Steps data not available or error:", error.message);
+      noteFailure("steps", error);
     }
 
     // Fetch Heart Rate — 5-min buckets for granular Apple Watch data
@@ -319,9 +361,7 @@ async function syncGoogleFitData(userId) {
                   {
                     userId: userId,
                     metricType: "heartRate",
-                    timestamp: new Date(
-                      parseInt(point.startTimeNanos) / 1000000,
-                    ),
+                    timestamp: savedAt("heartRate", bucket),
                   },
                   {
                     value: Math.round(heartRate),
@@ -338,6 +378,7 @@ async function syncGoogleFitData(userId) {
       }
     } catch (error) {
       console.log("Heart rate data not available or error:", error.message);
+      noteFailure("heartRate", error);
     }
 
     // Fetch Calories Burned
@@ -366,9 +407,7 @@ async function syncGoogleFitData(userId) {
                   {
                     userId: userId,
                     metricType: "calories",
-                    timestamp: new Date(
-                      parseInt(point.startTimeNanos) / 1000000,
-                    ),
+                    timestamp: savedAt("calories", bucket),
                   },
                   {
                     value: Math.round(calories),
@@ -385,6 +424,7 @@ async function syncGoogleFitData(userId) {
       }
     } catch (error) {
       console.log("Calories data not available or error:", error.message);
+      noteFailure("calories", error);
     }
 
     // Fetch Distance
@@ -413,9 +453,7 @@ async function syncGoogleFitData(userId) {
                   {
                     userId: userId,
                     metricType: "distance",
-                    timestamp: new Date(
-                      parseInt(point.startTimeNanos) / 1000000,
-                    ),
+                    timestamp: savedAt("distance", bucket),
                   },
                   {
                     value: (distance / 1000).toFixed(2), // Convert meters to km
@@ -432,6 +470,7 @@ async function syncGoogleFitData(userId) {
       }
     } catch (error) {
       console.log("Distance data not available or error:", error.message);
+      noteFailure("distance", error);
     }
 
     // Fetch Weight
@@ -460,9 +499,7 @@ async function syncGoogleFitData(userId) {
                   {
                     userId: userId,
                     metricType: "weight",
-                    timestamp: new Date(
-                      parseInt(point.startTimeNanos) / 1000000,
-                    ),
+                    timestamp: savedAt("weight", bucket),
                   },
                   {
                     value: weight.toFixed(1),
@@ -479,6 +516,7 @@ async function syncGoogleFitData(userId) {
       }
     } catch (error) {
       console.log("Weight data not available or error:", error.message);
+      noteFailure("weight", error);
     }
 
     // Fetch Blood Pressure
@@ -502,15 +540,14 @@ async function syncGoogleFitData(userId) {
           if (bucket.dataset && bucket.dataset[0]?.point) {
             for (const point of bucket.dataset[0].point) {
               const systolic = point.value?.[0]?.fpVal;
-              const diastolic = point.value?.[1]?.fpVal;
+              // Daily summaries hold average, max and min systolic, then the same for diastolic
+              const diastolic = point.value?.[point.value.length > 3 ? 3 : 1]?.fpVal;
               if (systolic > 0 && diastolic > 0) {
                 await HealthMetric.findOneAndUpdate(
                   {
                     userId: userId,
                     metricType: "bloodPressure",
-                    timestamp: new Date(
-                      parseInt(point.startTimeNanos) / 1000000,
-                    ),
+                    timestamp: savedAt("bloodPressure", bucket),
                   },
                   {
                     value: {
@@ -530,6 +567,7 @@ async function syncGoogleFitData(userId) {
       }
     } catch (error) {
       console.log("Blood pressure data not available or error:", error.message);
+      noteFailure("bloodPressure", error);
     }
 
     // Fetch Blood Glucose
@@ -552,15 +590,14 @@ async function syncGoogleFitData(userId) {
         for (const bucket of glucoseResponse.data.bucket) {
           if (bucket.dataset && bucket.dataset[0]?.point) {
             for (const point of bucket.dataset[0].point) {
-              const glucose = point.value?.[0]?.fpVal;
+              // Google Fit uses mmol/L
+              const glucose = point.value?.[0]?.fpVal * 18;
               if (glucose > 0) {
                 await HealthMetric.findOneAndUpdate(
                   {
                     userId: userId,
                     metricType: "bloodGlucose",
-                    timestamp: new Date(
-                      parseInt(point.startTimeNanos) / 1000000,
-                    ),
+                    timestamp: savedAt("bloodGlucose", bucket),
                   },
                   {
                     value: glucose.toFixed(1),
@@ -577,6 +614,7 @@ async function syncGoogleFitData(userId) {
       }
     } catch (error) {
       console.log("Blood glucose data not available or error:", error.message);
+      noteFailure("bloodGlucose", error);
     }
 
     // Fetch Oxygen Saturation — 15-min buckets for granular data
@@ -605,9 +643,7 @@ async function syncGoogleFitData(userId) {
                   {
                     userId: userId,
                     metricType: "oxygenSaturation",
-                    timestamp: new Date(
-                      parseInt(point.startTimeNanos) / 1000000,
-                    ),
+                    timestamp: savedAt("oxygenSaturation", bucket),
                   },
                   {
                     value: oxygen.toFixed(1),
@@ -627,6 +663,7 @@ async function syncGoogleFitData(userId) {
         "Oxygen saturation data not available or error:",
         error.message,
       );
+      noteFailure("oxygenSaturation", error);
     }
 
     // Fetch Sleep (total duration per day)
@@ -650,6 +687,8 @@ async function syncGoogleFitData(userId) {
           if (bucket.dataset && bucket.dataset[0]?.point) {
             let totalSleepMinutes = 0;
             for (const point of bucket.dataset[0].point) {
+              // 1 = awake, 3 = out of bed
+              if ([1, 3].includes(point.value?.[0]?.intVal)) continue;
               const startNanos = parseInt(point.startTimeNanos);
               const endNanos = parseInt(point.endTimeNanos);
               const durationMinutes =
@@ -663,7 +702,7 @@ async function syncGoogleFitData(userId) {
                 {
                   userId: userId,
                   metricType: "sleep",
-                  timestamp: new Date(parseInt(bucket.startTimeMillis)),
+                  timestamp: savedAt("sleep", bucket),
                 },
                 {
                   value: parseFloat(sleepHours),
@@ -679,11 +718,34 @@ async function syncGoogleFitData(userId) {
       }
     } catch (error) {
       console.log("Sleep data not available or error:", error.message);
+      noteFailure("sleep", error);
+    }
+
+    if (failed.length === Object.keys(metricsProcessed).length) {
+      throw new Error("Google Fit refused every reading");
+    }
+
+    // Clear copies left by earlier syncs, only for readings Google just sent again
+    for (const [metricType, times] of Object.entries(savedTimes)) {
+      await HealthMetric.deleteMany({
+        userId,
+        metricType,
+        source: "google_fit",
+        timestamp: { $gte: startOfRange, $lte: new Date(endTime), $nin: times },
+      });
     }
 
     console.log(`✓ Google Fit data synced for user ${userId}`);
     console.log(`  Metrics processed:`, metricsProcessed);
+    return { metricsProcessed, failed };
   } catch (error) {
+    if (isExpiredGrant(error)) {
+      // Matching on the old token keeps a reconnect that happened meanwhile
+      await User.updateOne(
+        { _id: userId, "googleFitTokens.refreshToken": usedRefreshToken },
+        { $set: { googleFitConnected: false }, $unset: { googleFitTokens: 1 } },
+      );
+    }
     console.error("Error in syncGoogleFitData:", error);
     throw error;
   }

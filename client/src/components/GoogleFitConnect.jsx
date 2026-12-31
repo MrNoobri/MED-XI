@@ -52,6 +52,14 @@ const GoogleFitConnect = () => {
     };
   }, [connected]);
 
+  // The saved Google login stopped working, so show the Connect button again
+  const handleExpired = (error) => {
+    if (!error.response?.data?.needsReconnect) return false;
+    setConnected(false);
+    toast.error(error.response.data.message);
+    return true;
+  };
+
   const silentSync = useCallback(async () => {
     try {
       const response = await googleFitAPI.sync();
@@ -59,6 +67,7 @@ const GoogleFitConnect = () => {
         setLastSynced(new Date());
       }
     } catch (error) {
+      if (handleExpired(error)) return;
       console.error("Auto-sync error:", error);
     }
   }, []);
@@ -125,11 +134,15 @@ const GoogleFitConnect = () => {
 
       if (data.success) {
         setLastSynced(new Date());
-        toast.success("Google Fit data synced successfully!");
+        if (data.data?.total === 0) toast.info(data.message);
+        else toast.success("Google Fit data synced successfully!");
+        if (data.data?.failed?.includes("distance"))
+          toast.info("Distance couldn't be read. Disconnect and connect Google Fit again to allow it.");
       } else {
         throw new Error(data.message);
       }
     } catch (error) {
+      if (handleExpired(error)) return;
       console.error("Error syncing Google Fit data:", error);
       toast.error("Failed to sync Google Fit data");
     } finally {
